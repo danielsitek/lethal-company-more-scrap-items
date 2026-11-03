@@ -18,6 +18,10 @@ Pro tramvaj změň `--model` na `Ringhoffer240`. Skript přijímá ID libovolné
 
 Před exportem skript kontroluje jeden mesh, jednu UV mapu a materiál, shodu zabalené a externí textury a známé rozměry potřebné pro herní úchop. Pokud rozměry úmyslně změníš, nejprve zkontroluj úchop a kolizi a pak použij `--allow-bounds-change`. Skript exportuje **FBX**, nepřepisuje `.blend`, atlas ani ikonu. Změněné PNG a ikonu ulož zvlášť; po exportu sestav Unity bundle a instalační ZIP.
 
+Volitelný druhý atlas `<ID>Emissive.png` (512 × 512, stejné UV) obsahuje svítící části; exportér ho přijme, pokud je zabalený a shodný s externím souborem. Používá ho `Ringhoffer2172` pro rozsvícená okna a přední světlomet. Unity builder ho zatím do materiálu nenapojuje.
+
+`Create-Ringhoffer2172.py` přepisuje `.blend`, oba atlasy i ikonu motorového vozu 2172 s vlečným vozem; FBX pak vyexportuj přes `Export-Edited-Model.py --model Ringhoffer2172`. Měřítko celé soupravy je konstanta `SCALE` na začátku skriptu.
+
 `Optimize-Models.py` používá původní soubory v `Art/Source` a přepisuje optimalizované `.blend` hrnku a rámečku; po ručních úpravách ho nespouštěj. `Create-Ringhoffer240.py` přepisuje tramvajový `.blend`, FBX, atlas i ikonu. Pro ruční změny tramvaje používej pouze `Export-Edited-Model.py`.
 
 ## Varianty potisku hrnku

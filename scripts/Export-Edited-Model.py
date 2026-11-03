@@ -65,19 +65,21 @@ def check_and_export(name):
         raise RuntimeError(f'{name}: expected a node-based material with one packed atlas.')
     images = [node.image for node in material.node_tree.nodes
               if node.type == 'TEX_IMAGE' and node.image]
-    if len(images) != 1 or images[0].packed_file is None:
-        raise RuntimeError(f'{name}: expected one packed atlas image in its material.')
-    image = images[0]
-    texture = Path(bpy.path.abspath(image.filepath)).resolve()
     expected_texture_id = 'MoonFrame' if name == 'MoonFramePlaced' else name
-    expected_texture = (textures_dir / f'{expected_texture_id}BaseColor.png').resolve()
-    if texture != expected_texture:
-        raise RuntimeError(f'{name}: atlas path must be {expected_texture}, got {texture}.')
-    if (not texture.is_file() or
-            hashlib.sha256(image.packed_file.data).digest() != hashlib.sha256(texture.read_bytes()).digest()):
-        raise RuntimeError(f'{name}: packed and external atlas differ; save both as {texture} before exporting.')
-    if tuple(image.size) != (512, 512):
-        raise RuntimeError(f'{name}: expected a 512x512 atlas, got {tuple(image.size)}.')
+    base_texture = (textures_dir / f'{expected_texture_id}BaseColor.png').resolve()
+    # An optional second atlas, <ItemId>Emissive.png, holds the glowing parts in the same UV layout.
+    allowed = {base_texture, (textures_dir / f'{expected_texture_id}Emissive.png').resolve()}
+    paths = [Path(bpy.path.abspath(image.filepath)).resolve() for image in images]
+    if paths.count(base_texture) != 1 or len(set(paths)) != len(paths) or not set(paths) <= allowed:
+        raise RuntimeError(f'{name}: expected one packed atlas {base_texture} and at most one matching Emissive atlas, got {paths}.')
+    for image, texture in zip(images, paths):
+        if image.packed_file is None:
+            raise RuntimeError(f'{name}: atlas {texture.name} must be packed into the .blend.')
+        if (not texture.is_file() or
+                hashlib.sha256(image.packed_file.data).digest() != hashlib.sha256(texture.read_bytes()).digest()):
+            raise RuntimeError(f'{name}: packed and external atlas differ; save both as {texture} before exporting.')
+        if tuple(image.size) != (512, 512):
+            raise RuntimeError(f'{name}: expected a 512x512 atlas, got {tuple(image.size)}.')
 
     vertices = [obj.matrix_world @ vertex.co for vertex in mesh.vertices]
     low = Vector(min(v[i] for v in vertices) for i in range(3))
