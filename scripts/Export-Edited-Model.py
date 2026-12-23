@@ -31,7 +31,7 @@ textures_dir = root / 'Assets/MoreScrapItems/Textures'
 report_path = art_dir / 'optimization-report.json'
 report = json.loads(report_path.read_text(encoding='utf-8')) if report_path.is_file() else {}
 # Generated models without an optimization-report entry: expected size in metres (x, y, z; None = unchecked).
-EXPECTED_SIZE = {'Ringhoffer240': (.540, None, None), 'Ringhoffer2172': (.994, .168, .312)}
+EXPECTED_SIZE = {'Ringhoffer240': (.540, None, None), 'Ringhoffer2172': (.994, .1043, .2065)}
 # Z-up trams built like Ringhoffer240 keep the axis conversion on the FBX root instead of baking it.
 UNBAKED_AXIS_MODELS = {'Ringhoffer240', 'Ringhoffer2172'}
 
@@ -108,9 +108,13 @@ def check_and_export(name):
         raise RuntimeError(f'{name}: missing Unity Models directory {target.parent}')
     bpy.ops.object.select_all(action='DESELECT')
     obj.select_set(True)
+    # Optional empties named Light* tell the Unity builder where to place lights.
+    for anchor in bpy.context.scene.objects:
+        if anchor.type == 'EMPTY' and anchor.name.startswith('Light'):
+            anchor.select_set(True)
     bpy.context.view_layer.objects.active = obj
     bpy.ops.export_scene.fbx(
-        filepath=str(target), use_selection=True, object_types={'MESH'},
+        filepath=str(target), use_selection=True, object_types={'MESH', 'EMPTY'},
         axis_forward='-Z', axis_up='Y', apply_unit_scale=True,
         bake_space_transform=name not in UNBAKED_AXIS_MODELS, add_leaf_bones=False,
         use_mesh_modifiers=True, mesh_smooth_type='FACE',

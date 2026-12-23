@@ -18,9 +18,19 @@ For the tram, change `--model` to `Ringhoffer240`. The script accepts the ID of 
 
 Before exporting, the script checks for a single mesh, a single UV map and material, that the packed and external textures match, and the known dimensions needed for the in-game grip. If you change the dimensions on purpose, first check the grip and collision, then use `--allow-bounds-change`. The script exports **FBX** only; it does not overwrite the `.blend`, the atlas, or the icon. Save changed PNGs and the icon separately; after exporting, build the Unity bundle and the installation ZIP.
 
-An optional second atlas `<ID>Emissive.png` (512 × 512, same UVs) holds the glowing parts; the exporter accepts it if it is packed and matches the external file. `Ringhoffer2172` uses it for the lit windows and the headlight. The Unity builder does not yet connect it to the material.
+An optional second atlas `<ID>Emissive.png` (512 × 512, same UVs) holds the glowing parts; the exporter accepts it if it is packed and matches the external file. The Unity builder connects it to the material automatically. `Ringhoffer2172` uses it for the lit saloons, lamps, clerestory, route box, tail marker, and headlight.
 
-`Create-Ringhoffer2172.py` overwrites the `.blend`, both atlases, and the icon of motor car 2172 with its trailer; then export the FBX with `Export-Edited-Model.py --model Ringhoffer2172`. The scale of the whole set is the `SCALE` constant at the top of the script; after changing it, update `EXPECTED_SIZE` in `Export-Edited-Model.py` or export with `--allow-bounds-change`. Like `Ringhoffer240`, the FBX keeps the axis conversion on its root. The 2172 set is not yet in the Unity builder or the plugin, so the bundle does not contain it. Adding it to the builder also requires adding it to the `globalScale` 100 condition in `MakeModel` and connecting the emissive atlas to the material.
+### Ringhoffer 2172 with trailer 1419
+
+`Create-Ringhoffer2172.py` overwrites the `.blend`, both atlases, and the icon of motor car 2172 with its "krasin" trailer 1419; then export the FBX with `Export-Edited-Model.py --model Ringhoffer2172`. Do not rerun it after manual edits to the `.blend`. The model has 3,992 triangles; it is styled as a hand-held toy, so the truck mechanics are painted on the atlas instead of modeled.
+
+- Geometry is written in real meters and scaled once at the end; `LENGTH` (0.994 m over the couplers) sets the finished size. After changing it or the shape, update `EXPECTED_SIZE` in `Export-Edited-Model.py`, and `Ringhoffer2172Length` in `MoreScrapAssetBuilder.cs` if the length changed.
+- Dimensions come from published drawings of sister cars 2051 and 1404. That 1419 is the trailer in the July 2024 line 42 set is likely but not confirmed.
+- Paint, wood, canvas, iron, fleet numbers, and the crest are images generated with Gemini, stored in `Art/Source/Ringhoffer2172`. The script tints them and paints the lining, lettering, and layout itself, so it needs no network access.
+- The windows are real openings with a modeled interior. The material is single-sided, so every visible surface needs its own outward-facing polygon.
+- Empties named `Light*` mark the headlight, its target, and one lamp per saloon. The exporter includes them in the FBX, and `AddTramLights` in the Unity builder places HDRP lights there. The Blender lights are only a preview. Tune brightness and range in `AddTramLights`, and the glow in `AddEmission`.
+
+The builder puts the prefab with its lights into the bundle. The game hides only the renderers of a pocketed item, so the lights keep shining from the inventory; this is intentional.
 
 `Optimize-Models.py` uses the original files in `Art/Source` and overwrites the optimized mug and frame `.blend` files; do not run it after manual edits. `Create-Ringhoffer240.py` overwrites the tram `.blend`, FBX, atlas, and icon. For manual tram changes, use only `Export-Edited-Model.py`.
 
