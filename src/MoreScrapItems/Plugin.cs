@@ -121,7 +121,7 @@ public sealed class Plugin : BaseUnityPlugin
         if (id == "QuotaMug")
             prefab.AddComponent<MaterialVariant>().Configure(prop, renderers[0], LoadMaterialVariants(id));
         if (prop is TramSetProp tram)
-            tram.Configure(visual.GetComponentsInChildren<Light>(true));
+            tram.Configure(MakeCoupler(visual), visual.GetComponentsInChildren<Light>(true));
         if (id == "MoonFrame")
         {
             var placed = assets.LoadAsset<GameObject>("Assets/MoreScrapItems/Prefabs/MoonFramePlaced.prefab");
@@ -136,6 +136,20 @@ public sealed class Plugin : BaseUnityPlugin
         Items.RegisterScrap(item, rarity, Levels.LevelTypes.All);
         registered.Add(item);
         Logger.LogInfo($"Registered {item.itemName}; value {item.minValue}-{item.maxValue}; rarity {rarity}.");
+    }
+
+    // Hangs the trailer and its saloon light on a joint between the coupler heads.
+    private static Transform MakeCoupler(GameObject visual)
+    {
+        var parts = visual.GetComponentsInChildren<Transform>(true);
+        Transform Part(string name) => parts.FirstOrDefault(part => part.name == name)
+            ?? throw new InvalidOperationException($"Missing tram part {name}; update DLL and asset bundle together.");
+        var coupler = new GameObject("TrailerCoupler").transform;
+        coupler.SetParent(visual.transform, false);
+        coupler.position = Part("TrailerPivot").position;
+        Part("Ringhoffer2172Trailer").SetParent(coupler, true);
+        Part("TrailerSaloonLight").SetParent(coupler, true);
+        return coupler;
     }
 
     // The asset builder bundles one material per Textures/<id>Variant<n>BaseColor.png.
