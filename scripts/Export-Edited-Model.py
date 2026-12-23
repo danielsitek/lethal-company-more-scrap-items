@@ -34,6 +34,7 @@ report = json.loads(report_path.read_text(encoding='utf-8')) if report_path.is_f
 EXPECTED_SIZE = {'Ringhoffer240': (.540, None, None), 'Ringhoffer2172': (.994, .1043, .2065)}
 # Z-up trams built like Ringhoffer240 keep the axis conversion on the FBX root instead of baking it.
 UNBAKED_AXIS_MODELS = {'Ringhoffer240', 'Ringhoffer2172'}
+TRAM_SET_ANCHORS = ('LightHeadlight', 'LightHeadlightTarget', 'LightMotorSaloon', 'LightTrailerSaloon')
 
 if args.model:
     if Path(args.model).name != args.model or args.model in ('.', '..') or not args.model.isidentifier():
@@ -71,9 +72,11 @@ def check_and_export(name):
               if node.type == 'TEX_IMAGE' and node.image]
     expected_texture_id = 'MoonFrame' if name == 'MoonFramePlaced' else name
     base_texture = (textures_dir / f'{expected_texture_id}BaseColor.png').resolve()
-    # An optional second atlas, <ItemId>Emissive.png, holds the glowing parts in the same UV layout.
-    allowed = {base_texture, (textures_dir / f'{expected_texture_id}Emissive.png').resolve()}
+    emissive_texture = (textures_dir / f'{expected_texture_id}Emissive.png').resolve()
+    allowed = {base_texture, emissive_texture}
     paths = [Path(bpy.path.abspath(image.filepath)).resolve() for image in images]
+    if name == 'Ringhoffer2172' and emissive_texture not in paths:
+        raise RuntimeError(f'{name}: missing required emissive atlas {emissive_texture.name}.')
     if paths.count(base_texture) != 1 or len(set(paths)) != len(paths) or not set(paths) <= allowed:
         raise RuntimeError(f'{name}: expected one packed atlas {base_texture} and at most one matching Emissive atlas, got {paths}.')
     for image, texture in zip(images, paths):
@@ -84,6 +87,16 @@ def check_and_export(name):
             raise RuntimeError(f'{name}: packed and external atlas differ; save both as {texture} before exporting.')
         if tuple(image.size) != (512, 512):
             raise RuntimeError(f'{name}: expected a 512x512 atlas, got {tuple(image.size)}.')
+
+    anchors = {a.name: a for a in bpy.context.scene.objects if a.type == 'EMPTY' and a.name.startswith('Light')}
+    if name == 'Ringhoffer2172':
+        for key in TRAM_SET_ANCHORS:
+            if key not in anchors or not anchors[key].visible_get() or anchors[key].hide_select:
+                raise RuntimeError(f'{name}: expected a visible, selectable empty named {key}.')
+        lamp = anchors['LightHeadlight'].matrix_world.translation
+        target_pos = anchors['LightHeadlightTarget'].matrix_world.translation
+        if (target_pos - lamp).length < 1e-6:
+            raise RuntimeError(f'{name}: the headlight and its target must be at different positions.')
 
     vertices = [obj.matrix_world @ vertex.co for vertex in mesh.vertices]
     low = Vector(min(v[i] for v in vertices) for i in range(3))
@@ -108,10 +121,10 @@ def check_and_export(name):
         raise RuntimeError(f'{name}: missing Unity Models directory {target.parent}')
     bpy.ops.object.select_all(action='DESELECT')
     obj.select_set(True)
-    # Optional empties named Light* tell the Unity builder where to place lights.
-    for anchor in bpy.context.scene.objects:
-        if anchor.type == 'EMPTY' and anchor.name.startswith('Light'):
-            anchor.select_set(True)
+    for anchor in anchors.values():
+        anchor.select_set(True)
+        if name == 'Ringhoffer2172' and anchor.name in TRAM_SET_ANCHORS and not anchor.select_get():
+            raise RuntimeError(f'{name}: could not select {anchor.name} for export.')
     bpy.context.view_layer.objects.active = obj
     bpy.ops.export_scene.fbx(
         filepath=str(target), use_selection=True, object_types={'MESH', 'EMPTY'},

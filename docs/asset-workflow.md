@@ -3,7 +3,7 @@
 ## Editing an existing model
 
 1. Open the matching `.blend` in `Art/`. It contains the optimized mesh, the UV map, and the packed texture atlas. Keep the model's origin, scale, and axes.
-2. Textures are in `Assets/MoreScrapItems/Textures`: `QuotaMugBaseColor.png`, `MoonFrameBaseColor.png`, and `Ringhoffer240BaseColor.png`. The frame has a portrait of Sirius in its picture area and color swatches at the bottom; the tram uses an atlas of color fields. When editing an atlas by hand, keep the UV mapping. Save the change both to the external PNG and to the texture packed in the `.blend`.
+2. The main atlases in `Assets/MoreScrapItems/Textures` are `QuotaMugBaseColor.png`, `MoonFrameBaseColor.png`, `Ringhoffer240BaseColor.png`, `Ringhoffer2172BaseColor.png` and `Ringhoffer2172Emissive.png`. Keep the UV mapping when editing an atlas. Save the change both to the external PNG and to the texture packed in the `.blend`.
 3. After manually changing a saved `.blend`, run the export command below. It keeps the edited mesh and overwrites the matching FBX in `Assets/MoreScrapItems/Models`; the existing `.meta` is left untouched. The export uses meters, forward `-Z`, and up `Y`.
 4. In Unity, rebuild the bundle and then the installation ZIP as described in the main README.
 5. In a clean development profile, check size, materials, scanning, pickup, grip, and dropping. A geometry change may require new `[Holding]` values and resting rotations.
@@ -14,21 +14,28 @@ For an edited mug, run from the project root:
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python scripts/Export-Edited-Model.py -- --project-root . --model QuotaMug
 ```
 
-For the tram, change `--model` to `Ringhoffer240`. The script accepts the ID of any `Art/<ID>.blend`, and `--all` exports every model in turn. `MoonFrame` and `MoonFramePlaced` are two separate Blender files for one item; they share an atlas. `--all --validate-only` only validates the sources without writing any FBX.
+For the trams, use `--model Ringhoffer240` or `--model Ringhoffer2172`. The script accepts the ID of any `Art/<ID>.blend`, and `--all` exports every model in turn. The two frame models `MoonFrame` and `MoonFramePlaced` share an atlas. Use `--all --validate-only` to check the sources without writing any FBX.
 
 Before exporting, the script checks for a single mesh, a single UV map and material, that the packed and external textures match, and the known dimensions needed for the in-game grip. If you change the dimensions on purpose, first check the grip and collision, then use `--allow-bounds-change`. The script exports **FBX** only; it does not overwrite the `.blend`, the atlas, or the icon. Save changed PNGs and the icon separately; after exporting, build the Unity bundle and the installation ZIP.
 
-An optional second atlas `<ID>Emissive.png` (512 × 512, same UVs) holds the glowing parts; the exporter accepts it if it is packed and matches the external file. The Unity builder connects it to the material automatically. `Ringhoffer2172` uses it for the lit saloons, lamps, clerestory, route box, tail marker, and headlight.
+The second atlas `<ID>Emissive.png` (512 × 512, same UVs) is required for `Ringhoffer2172` and optional for other items. It must be packed and match the external file. The Unity builder connects it to the material automatically. The 2172 atlas lights the saloons, lamps, clerestory, route box, tail marker and headlight.
 
 ### Ringhoffer 2172 with trailer 1419
 
-`Create-Ringhoffer2172.py` overwrites the `.blend`, both atlases, and the icon of motor car 2172 with its "krasin" trailer 1419; then export the FBX with `Export-Edited-Model.py --model Ringhoffer2172`. Do not rerun it after manual edits to the `.blend`. The model has 3,992 triangles; it is styled as a hand-held toy, so the truck mechanics are painted on the atlas instead of modeled.
+Run these commands from the project root. **Skip the first command after manual edits.** It overwrites the `.blend`, both atlases and the icon of motor car 2172 with its "krasin" trailer 1419. The second command validates the saved model and exports the FBX.
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python scripts/Create-Ringhoffer2172.py -- --project-root .
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python scripts/Export-Edited-Model.py -- --project-root . --model Ringhoffer2172
+```
+
+The model has 3,992 triangles. The truck mechanics are painted on the atlas to give the tram the appearance of a hand-held toy.
 
 - Geometry is written in real meters and scaled once at the end; `LENGTH` (0.994 m over the couplers) sets the finished size. After changing it or the shape, update `EXPECTED_SIZE` in `Export-Edited-Model.py`, and `Ringhoffer2172Length` in `MoreScrapAssetBuilder.cs` if the length changed.
 - Dimensions come from published drawings of sister cars 2051 and 1404. That 1419 is the trailer in the July 2024 line 42 set is likely but not confirmed.
 - Paint, wood, canvas, iron, fleet numbers, and the crest are images generated with Gemini, stored in `Art/Source/Ringhoffer2172`. The script tints them and paints the lining, lettering, and layout itself, so it needs no network access.
 - The windows are real openings with a modeled interior. The material is single-sided, so every visible surface needs its own outward-facing polygon.
-- Empties named `Light*` mark the headlight, its target, and one lamp per saloon. The exporter includes them in the FBX, and `AddTramLights` in the Unity builder places HDRP lights there. The Blender lights are only a preview. Tune brightness and range in `AddTramLights`, and the glow in `AddEmission`.
+- Keep four visible, selectable empties named `LightHeadlight`, `LightHeadlightTarget`, `LightMotorSaloon` and `LightTrailerSaloon`. The headlight and target must occupy different positions. The exporter includes them in the FBX, and `AddTramLights` in the Unity builder places HDRP lights there. The Blender lights are only a preview. Tune brightness and range in `AddTramLights`, and the glow in `AddEmission`.
 
 The builder puts the prefab with its lights into the bundle. The game hides only the renderers of a pocketed item, so the lights keep shining from the inventory; this is intentional.
 

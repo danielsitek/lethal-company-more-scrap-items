@@ -3,6 +3,7 @@
 ## Ringhoffer 2172 s vlečným vozem 1419 — 2026-12-23
 
 - Blender 5.2.1 na Windows ověřil všech pět modelů přes `Export-Edited-Model.py --all --validate-only`. Souprava pochází z novější verze Blenderu. Kontrola zdrojový soubor nepřepisovala.
+- Na kopii soupravy prošla validace i export. V obou režimech skript odmítl chybějící emisní atlas, chybějící nebo skrytou světelnou kotvu a shodnou polohu reflektoru a jeho cíle. Při každé chybě zůstal původní cílový soubor beze změny.
 - Při opakovaném sestavení v Unity zmizel z prefabu vnořený model. Builder teď dokončí import textur před vložením FBX a vnořený objekt pojmenuje `TramSet`. Dvě následná sestavení v Unity 2022.3.9f1 s vypnutou kompilací Burst vytvořila shodný prefab. Obě prošla kontrolou tří světel a emisní textury.
 - Souprava má v Unity rozměry 0,9940 × 0,2065 × 0,1043 m, 3 992 trojúhelníků, jeden renderer a jeden materiál. Základní atlas má 512 × 512 pixelů, formát BC7 a 10 mip úrovní. Reflektor má 35 lm, každé světlo v interiéru 8 lm.
 - První test ukázal, že s úchopem vozu 240 mířil reflektor k hráči a předek vozu se nevešel do záběru. Pro 2172 je nová výchozí pozice (0,01, 0,43, −0,05) m a rotace (0°, 0°, 270°). Při přepnutí na prázdný slot zůstal světelný kužel viditelný.
