@@ -30,6 +30,11 @@ models_dir = root / 'Assets/MoreScrapItems/Models'
 textures_dir = root / 'Assets/MoreScrapItems/Textures'
 report_path = art_dir / 'optimization-report.json'
 report = json.loads(report_path.read_text(encoding='utf-8')) if report_path.is_file() else {}
+# Generated models without an optimization-report entry: expected size in metres (x, y, z; None = unchecked).
+EXPECTED_SIZE = {'Ringhoffer240': (.540, None, None), 'Ringhoffer2172': (.994, .1043, .2065)}
+# Z-up trams built like Ringhoffer240 keep the axis conversion on the FBX root instead of baking it.
+UNBAKED_AXIS_MODELS = {'Ringhoffer240', 'Ringhoffer2172'}
+TRAM_SET_ANCHORS = ('LightHeadlight', 'LightHeadlightTarget', 'LightMotorSaloon', 'LightTrailerSaloon')
 
 if args.model:
     if Path(args.model).name != args.model or args.model in ('.', '..') or not args.model.isidentifier():
@@ -65,19 +70,33 @@ def check_and_export(name):
         raise RuntimeError(f'{name}: expected a node-based material with one packed atlas.')
     images = [node.image for node in material.node_tree.nodes
               if node.type == 'TEX_IMAGE' and node.image]
-    if len(images) != 1 or images[0].packed_file is None:
-        raise RuntimeError(f'{name}: expected one packed atlas image in its material.')
-    image = images[0]
-    texture = Path(bpy.path.abspath(image.filepath)).resolve()
     expected_texture_id = 'MoonFrame' if name == 'MoonFramePlaced' else name
-    expected_texture = (textures_dir / f'{expected_texture_id}BaseColor.png').resolve()
-    if texture != expected_texture:
-        raise RuntimeError(f'{name}: atlas path must be {expected_texture}, got {texture}.')
-    if (not texture.is_file() or
-            hashlib.sha256(image.packed_file.data).digest() != hashlib.sha256(texture.read_bytes()).digest()):
-        raise RuntimeError(f'{name}: packed and external atlas differ; save both as {texture} before exporting.')
-    if tuple(image.size) != (512, 512):
-        raise RuntimeError(f'{name}: expected a 512x512 atlas, got {tuple(image.size)}.')
+    base_texture = (textures_dir / f'{expected_texture_id}BaseColor.png').resolve()
+    emissive_texture = (textures_dir / f'{expected_texture_id}Emissive.png').resolve()
+    allowed = {base_texture, emissive_texture}
+    paths = [Path(bpy.path.abspath(image.filepath)).resolve() for image in images]
+    if name == 'Ringhoffer2172' and emissive_texture not in paths:
+        raise RuntimeError(f'{name}: missing required emissive atlas {emissive_texture.name}.')
+    if paths.count(base_texture) != 1 or len(set(paths)) != len(paths) or not set(paths) <= allowed:
+        raise RuntimeError(f'{name}: expected one packed atlas {base_texture} and at most one matching Emissive atlas, got {paths}.')
+    for image, texture in zip(images, paths):
+        if image.packed_file is None:
+            raise RuntimeError(f'{name}: atlas {texture.name} must be packed into the .blend.')
+        if (not texture.is_file() or
+                hashlib.sha256(image.packed_file.data).digest() != hashlib.sha256(texture.read_bytes()).digest()):
+            raise RuntimeError(f'{name}: packed and external atlas differ; save both as {texture} before exporting.')
+        if tuple(image.size) != (512, 512):
+            raise RuntimeError(f'{name}: expected a 512x512 atlas, got {tuple(image.size)}.')
+
+    anchors = {a.name: a for a in bpy.context.scene.objects if a.type == 'EMPTY' and a.name.startswith('Light')}
+    if name == 'Ringhoffer2172':
+        for key in TRAM_SET_ANCHORS:
+            if key not in anchors or not anchors[key].visible_get() or anchors[key].hide_select:
+                raise RuntimeError(f'{name}: expected a visible, selectable empty named {key}.')
+        lamp = anchors['LightHeadlight'].matrix_world.translation
+        target_pos = anchors['LightHeadlightTarget'].matrix_world.translation
+        if (target_pos - lamp).length < 1e-6:
+            raise RuntimeError(f'{name}: the headlight and its target must be at different positions.')
 
     vertices = [obj.matrix_world @ vertex.co for vertex in mesh.vertices]
     low = Vector(min(v[i] for v in vertices) for i in range(3))
@@ -88,8 +107,12 @@ def check_and_export(name):
             if any(abs(low[i]-previous[0][i]) > .002 or abs(high[i]-previous[1][i]) > .002
                    for i in range(3)):
                 raise RuntimeError(f'{name}: bounds changed; review held pose and collision, then use --allow-bounds-change.')
-        elif name == 'Ringhoffer240' and abs((high.x - low.x) - .540) > .002:
-            raise RuntimeError(f'{name}: expected a 0.540 m long model; use --allow-bounds-change after reviewing the size.')
+        elif name in EXPECTED_SIZE:
+            size = high - low
+            if any(expected is not None and abs(size[i] - expected) > .002
+                   for i, expected in enumerate(EXPECTED_SIZE[name])):
+                raise RuntimeError(f'{name}: expected size {EXPECTED_SIZE[name]} m, got {tuple(round(v, 4) for v in size)}; '
+                                   'use --allow-bounds-change after reviewing the size.')
 
     if args.validate_only:
         print(f'MANUAL_MODEL_VALID {name}: {len(mesh.loop_triangles)} triangles, dimensions={tuple(high-low)}')
@@ -98,11 +121,15 @@ def check_and_export(name):
         raise RuntimeError(f'{name}: missing Unity Models directory {target.parent}')
     bpy.ops.object.select_all(action='DESELECT')
     obj.select_set(True)
+    for anchor in anchors.values():
+        anchor.select_set(True)
+        if name == 'Ringhoffer2172' and anchor.name in TRAM_SET_ANCHORS and not anchor.select_get():
+            raise RuntimeError(f'{name}: could not select {anchor.name} for export.')
     bpy.context.view_layer.objects.active = obj
     bpy.ops.export_scene.fbx(
-        filepath=str(target), use_selection=True, object_types={'MESH'},
+        filepath=str(target), use_selection=True, object_types={'MESH', 'EMPTY'},
         axis_forward='-Z', axis_up='Y', apply_unit_scale=True,
-        bake_space_transform=name != 'Ringhoffer240', add_leaf_bones=False,
+        bake_space_transform=name not in UNBAKED_AXIS_MODELS, add_leaf_bones=False,
         use_mesh_modifiers=True, mesh_smooth_type='FACE',
         path_mode='STRIP', bake_anim=False,
     )

@@ -1,4 +1,16 @@
-# Ověření 2026-09-29
+# Ověření
+
+## Ringhoffer 2172 s vlečným vozem 1419 — 2026-12-23
+
+- Blender 5.2.1 na Windows ověřil všech pět modelů přes `Export-Edited-Model.py --all --validate-only`. Souprava pochází z novější verze Blenderu. Kontrola zdrojový soubor nepřepisovala.
+- Na kopii soupravy prošla validace i export. V obou režimech skript odmítl chybějící emisní atlas, chybějící nebo skrytou světelnou kotvu a shodnou polohu reflektoru a jeho cíle. Při každé chybě zůstal původní cílový soubor beze změny.
+- Při opakovaném sestavení v Unity zmizel z prefabu vnořený model. Builder teď dokončí import textur před vložením FBX a vnořený objekt pojmenuje `TramSet`. Dvě následná sestavení v Unity 2022.3.9f1 s vypnutou kompilací Burst vytvořila shodný prefab. Obě prošla kontrolou tří světel a emisní textury.
+- Souprava má v Unity rozměry 0,9940 × 0,2065 × 0,1043 m, 3 992 trojúhelníků, jeden renderer a jeden materiál. Základní atlas má 512 × 512 pixelů, formát BC7 a 10 mip úrovní. Reflektor má 35 lm, každé světlo v interiéru 8 lm.
+- První test ukázal, že s úchopem vozu 240 mířil reflektor k hráči a předek vozu se nevešel do záběru. Pro 2172 je nová výchozí pozice (0,01, 0,43, −0,05) m a rotace (0°, 0°, 270°). Při přepnutí na prázdný slot zůstal světelný kužel viditelný.
+- Plugin Release se sestavil bez chyb a varování. `Validate-Release.py` ověřil metadata a obsah instalačního ZIPu 0.1.0. Ve vývojovém profilu `MoreScrapItems-Dev` byly aktualizovány DLL i AssetBundle.
+- Lethal Company v81, místní hostitel v režimu Local-only. Všechny čtyři předměty se vytvořily, šly zvednout na první pokus a odložit. Rámeček se při obou zvednutích a odloženích správně přepnul. U obou tramvají log potvrdil přehrávání `Ringhoffer240Bell` a mezeru nad podlahou 0,0000 m. U soupravy byly vidět oba vozy v ruce, ikona v inventáři, osvětlení interiérů i kužel reflektoru před hráčem a po odložení.
+- Při prvním testu skener nezobrazil popisky. Po přidání vlastního kinematického tělesa na `ScanNode` našel testovací paprsek přes `RaycastHit.transform` správnou komponentu u všech čtyř předmětů. `TEST_SCAN_NODE` potvrdil názvy a hodnoty 80, 135, 165 a 165. Po odložení soupravy a skenu pravým tlačítkem se na obrazovce zobrazil název `Ringhoffer 2172 tram` a hodnota 165. Popisky ostatních předmětů nebyly samostatně vizuálně ověřeny. Slyšitelnost zvonku a hra s druhým klientem zůstávají neověřené.
+- Po testu byly vývojové volby vypnuty a shoda uložených pozic se zálohou ověřena kontrolními součty. Před vydáním znovu připravit `release-inputs/` podle [návodu](release.md).
 
 ## Portrét Síriuse — 2026-09-30
 

@@ -37,13 +37,16 @@ public sealed class Plugin : BaseUnityPlugin
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
         var tramRarity = Config.Bind("Spawn", "Ringhoffer240Rarity", 12,
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
+        var tramSetRarity = Config.Bind("Spawn", "Ringhoffer2172Rarity", 12,
+            new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
         var bundlePath = Path.Combine(Path.GetDirectoryName(Info.Location)!, "morescrapassets");
         assets = AssetBundle.LoadFromFile(bundlePath);
         if (assets == null) throw new InvalidOperationException("Cannot load More Scrap Items asset bundle: " + bundlePath);
         Register("QuotaMug", "Quota mug", 71001, 50, 110, 1.03f, mugRarity.Value);
         Register("MoonFrame", "Sírius frame", 71002, 90, 180, 1.06f, frameRarity.Value);
         Register("Ringhoffer240", "Ringhoffer 240 tram", 71003, 110, 220, 1.08f, tramRarity.Value);
-        Logger.LogInfo($"More Scrap Items {Version}: Quota mug, Sírius frame and Ringhoffer 240 tram registered.");
+        Register("Ringhoffer2172", "Ringhoffer 2172 tram", 71004, 110, 220, 1.08f, tramSetRarity.Value);
+        Logger.LogInfo($"More Scrap Items {Version}: Quota mug, Sírius frame, Ringhoffer 240 tram and Ringhoffer 2172 tram registered.");
         if (testSpawn.Value) On.StartOfRound.Start += StartRoundForTesting;
     }
 
@@ -80,19 +83,21 @@ public sealed class Plugin : BaseUnityPlugin
         item.positionOffset = id switch {
             "QuotaMug" => new Vector3(.015f,.22f,-.02f),
             "Ringhoffer240" => new Vector3(-.05f,.20f,-.10f),
+            "Ringhoffer2172" => new Vector3(.01f,.43f,-.05f),
             _ => new Vector3(.18f,.24f,0)
         };
         // The game's hand anchor has a quarter-turn roll: compensate so each model stays upright.
-        item.rotationOffset = new Vector3(0,180,90);
+        // Face the motor car away from the player so its headlight illuminates the path.
+        item.rotationOffset = id == "Ringhoffer2172" ? new Vector3(0,0,270) : new Vector3(0,180,90);
         var position = Config.Bind("Holding", id + "Position", item.positionOffset, "Position relative to the game's hand anchor, in metres.");
         var rotation = Config.Bind("Holding", id + "Rotation", item.rotationOffset, "Rotation relative to the game's hand anchor, in degrees.");
         poses[id] = (position, rotation);
         item.positionOffset = position.Value; item.rotationOffset = rotation.Value;
         item.itemIcon = assets.LoadAsset<Sprite>($"Assets/MoreScrapItems/Models/{id}Icon.png");
-        if (id == "Ringhoffer240")
+        if (id is "Ringhoffer240" or "Ringhoffer2172")
         {
             var bell = assets.LoadAsset<AudioClip>("Assets/MoreScrapItems/Audio/Ringhoffer240Bell.wav");
-            if (bell == null) throw new InvalidOperationException("Missing Ringhoffer240 bell; update DLL and asset bundle together.");
+            if (bell == null) throw new InvalidOperationException("Missing tram bell; update DLL and asset bundle together.");
             item.dropSFX = bell;
             item.clinkAudios = new[] { bell };
             // The game lifts discarded props approximately 4 cm above their resting offset.
@@ -104,6 +109,9 @@ public sealed class Plugin : BaseUnityPlugin
         prop.propBody = body; prop.propColliders = new Collider[] { collider }; prop.mainObjectRenderer = renderers[0];
         var scanner = new GameObject("ScanNode"); scanner.transform.SetParent(prefab.transform, false);
         scanner.layer = LayerMask.NameToLayer("ScanNode"); scanner.transform.localPosition = collider.center;
+        // The HUD looks up ScanNodeProperties on RaycastHit.transform, which follows the attached body.
+        var scanBody = scanner.AddComponent<Rigidbody>();
+        scanBody.isKinematic = true; scanBody.useGravity = false;
         var scanCollider = scanner.AddComponent<BoxCollider>(); scanCollider.size = collider.size;
         var scan = scanner.AddComponent<ScanNodeProperties>();
         scan.headerText = title; scan.subText = "Value: $0"; scan.nodeType = 2;
@@ -156,11 +164,23 @@ public sealed class Plugin : BaseUnityPlugin
         for (int index = 0; index < registered.Count; index++)
         {
             var player = playerController.transform;
-            var instance = Instantiate(registered[index].spawnPrefab, player.position + player.forward * 1.5f + player.right * (index * .6f - .3f) + Vector3.up, Quaternion.identity);
+            var lateralOffset = (index - (registered.Count - 1) * .5f) * .6f;
+            var instance = Instantiate(registered[index].spawnPrefab, player.position + player.forward * 1.5f + player.right * lateralOffset + Vector3.up, Quaternion.identity);
             instance.GetComponent<Unity.Netcode.NetworkObject>().Spawn();
-            instance.GetComponent<PhysicsProp>().SetScrapValue((registered[index].minValue + registered[index].maxValue) / 2);
-            spawned.Add(instance.GetComponent<PhysicsProp>());
+            var prop = instance.GetComponent<PhysicsProp>();
+            prop.SetScrapValue((registered[index].minValue + registered[index].maxValue) / 2);
+            spawned.Add(prop);
             Logger.LogInfo("TEST_SPAWN_COMPLETE " + registered[index].itemName);
+        }
+        yield return new WaitForFixedUpdate();
+        foreach (var prop in spawned)
+        {
+            var node = prop.GetComponentInChildren<ScanNodeProperties>();
+            if (node == null || node.headerText != prop.itemProperties.itemName || node.scrapValue != prop.scrapValue
+                || !ScanRayHitsNode(node))
+                Logger.LogError($"Invalid or unreachable scan node for {prop.itemProperties.name}.");
+            else
+                Logger.LogInfo($"TEST_SCAN_NODE {node.headerText}: {node.subText}");
         }
         if (!testHolding!.Value) yield break;
         yield return new WaitForSeconds(6);
@@ -194,12 +214,12 @@ public sealed class Plugin : BaseUnityPlugin
             }
             playerController.DiscardHeldObject();
             yield return new WaitForSeconds(.7f);
-            if (prop.itemProperties.name == "Ringhoffer240")
+            if (prop.itemProperties.name is "Ringhoffer240" or "Ringhoffer2172")
                 Logger.LogInfo($"TRAM_DROP_AUDIO clip={prop.itemProperties.dropSFX?.name}; playing={prop.GetComponent<AudioSource>().isPlaying}");
             yield return new WaitForSeconds(1.3f);
             Logger.LogInfo($"DROP_TEST {prop.itemProperties.itemName}: released={!prop.isHeld && prop.parentObject == null}");
             LogFrameState(prop, "placed");
-            if (prop.itemProperties.name == "Ringhoffer240")
+            if (prop.itemProperties.name is "Ringhoffer240" or "Ringhoffer2172")
             {
                 var bounds = prop.mainObjectRenderer.bounds;
                 if (Physics.Raycast(bounds.center + Vector3.up * .5f, Vector3.down, out var floor, 2,
@@ -224,6 +244,16 @@ public sealed class Plugin : BaseUnityPlugin
                 LogFrameState(prop, "placed");
             }
         }
+    }
+
+    private static bool ScanRayHitsNode(ScanNodeProperties node)
+    {
+        var collider = node.GetComponent<BoxCollider>();
+        if (collider == null) return false;
+        var bounds = collider.bounds;
+        var origin = bounds.center + Vector3.up * (bounds.extents.y + .1f);
+        return Physics.RaycastAll(origin, Vector3.down, bounds.size.y + .2f, LayerMask.GetMask("ScanNode"))
+            .Any(hit => hit.collider == collider && hit.transform.GetComponent<ScanNodeProperties>() == node);
     }
 
     private void LogFrameState(PhysicsProp prop, string expected)

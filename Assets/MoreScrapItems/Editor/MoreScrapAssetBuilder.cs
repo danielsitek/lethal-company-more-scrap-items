@@ -4,11 +4,13 @@ using System.Linq;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 
 [InitializeOnLoad]
 public static class MoreScrapAssetBuilder
 {
     const string Root = "Assets/MoreScrapItems";
+    const float Ringhoffer2172Length = .994f;
 
     static MoreScrapAssetBuilder()
     {
@@ -31,18 +33,19 @@ public static class MoreScrapAssetBuilder
             MakeModel("MoonFrame", 1.4f);
             MakeModel("MoonFramePlaced", 1.4f, "MoonFrame");
             MakeModel("Ringhoffer240", 1.0f);
+            MakeModel("Ringhoffer2172", 1.0f, null, Ringhoffer2172Length);
             var mugVariants = MakeMaterialVariants("QuotaMug");
             AssetDatabase.SaveAssets();
             var itemAssets = new[] {
                 Root + "/Prefabs/QuotaMug.prefab", Root + "/Prefabs/MoonFrame.prefab",
                 Root + "/Prefabs/MoonFramePlaced.prefab",
-                Root + "/Prefabs/Ringhoffer240.prefab",
+                Root + "/Prefabs/Ringhoffer240.prefab", Root + "/Prefabs/Ringhoffer2172.prefab",
                 Root + "/Models/QuotaMugIcon.png", Root + "/Models/MoonFrameIcon.png",
-                Root + "/Models/Ringhoffer240Icon.png", Root + "/Audio/Ringhoffer240Bell.wav"
+                Root + "/Models/Ringhoffer240Icon.png", Root + "/Models/Ringhoffer2172Icon.png", Root + "/Audio/Ringhoffer240Bell.wav"
             };
             var paths = itemAssets.Concat(mugVariants).ToArray();
             var report = new List<string>();
-            foreach (var path in itemAssets.Take(4))
+            foreach (var path in itemAssets.Where(asset => asset.EndsWith(".prefab")))
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 var meshes = prefab.GetComponentsInChildren<MeshFilter>();
@@ -59,7 +62,21 @@ public static class MoreScrapAssetBuilder
                 if (prefab.name == "Ringhoffer240" &&
                     (bounds.size.x < .535f || bounds.size.x > .545f))
                     throw new Exception($"Ringhoffer240 must be 0.540 m long in Unity; got {bounds.size.x:F4} m.");
-                report.Add($"{prefab.name} triangles={triangles} renderers={renderers.Length} materials=1 texture={texture.width}x{texture.height} format={texture.format} mipmaps={texture.mipmapCount} bounds={bounds.size}");
+                if (prefab.name == "Ringhoffer2172")
+                {
+                    if (Mathf.Abs(bounds.size.x - Ringhoffer2172Length) > .005f)
+                        throw new Exception($"Ringhoffer2172 must be {Ringhoffer2172Length} m long in Unity; got {bounds.size.x:F4} m.");
+                    var lights = prefab.GetComponentsInChildren<HDAdditionalLightData>();
+                    if (lights.Length != 3 || lights.Count(l => l.type == HDLightType.Spot) != 1 ||
+                        lights.Count(l => l.type == HDLightType.Point) != 2)
+                        throw new Exception("Ringhoffer2172: expected a headlight and two saloon lights.");
+                    var material = renderers[0].sharedMaterial;
+                    var emission = material.GetTexture("_EmissiveColorMap") as Texture2D;
+                    if (emission == null || emission.width != 512 || emission.height != 512 ||
+                        emission.mipmapCount <= 1 || !material.IsKeywordEnabled("_EMISSIVE_COLOR_MAP"))
+                        throw new Exception("Ringhoffer2172: expected an active 512x512 emissive atlas with mipmaps.");
+                }
+                report.Add($"{prefab.name} triangles={triangles} renderers={renderers.Length} materials=1 texture={texture.width}x{texture.height} format={texture.format} mipmaps={texture.mipmapCount} bounds={bounds.size:F4}");
             }
             foreach (var path in mugVariants)
             {
@@ -87,7 +104,8 @@ public static class MoreScrapAssetBuilder
         }
     }
 
-    static void MakeModel(string id, float scale, string textureId = null)
+    // expectedLength > 0 derives the import scale from the model's real length instead of a fixed factor.
+    static void MakeModel(string id, float scale, string textureId = null, float expectedLength = 0)
     {
         textureId = textureId ?? id;
         var modelPath = Root + "/Models/" + id + ".fbx";
@@ -99,8 +117,21 @@ public static class MoreScrapAssetBuilder
         modelImporter.globalScale = id == "Ringhoffer240" ? 100f : 1f;
         modelImporter.isReadable = false;
         modelImporter.SaveAndReimport();
+        if (expectedLength > 0)
+        {
+            var factor = expectedLength / MeasureLength(modelPath);
+            if (Mathf.Abs(factor - 1) > .001f)
+            {
+                modelImporter.globalScale = factor;
+                modelImporter.SaveAndReimport();
+            }
+        }
         var texturePath = Root + "/Textures/" + textureId + "BaseColor.png";
         ConfigureAtlas(texturePath);
+        // Finish texture reimports before instantiating the FBX. Reimporting its
+        // emissive atlas can otherwise invalidate the instance during a rebuild.
+        var material = CreateMaterial(textureId + "Atlas", textureId, AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
+        AddEmission(material, textureId);
 
         var root = new GameObject(id);
         try
@@ -108,10 +139,10 @@ public static class MoreScrapAssetBuilder
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
             if (model == null) throw new Exception("Missing model: " + modelPath);
             var visual = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            if (id == "Ringhoffer2172") visual.name = "TramSet";
             visual.transform.SetParent(root.transform, false);
             visual.transform.localScale = Vector3.one * scale;
             var renderers = visual.GetComponentsInChildren<MeshRenderer>();
-            var material = CreateMaterial(textureId + "Atlas", textureId, AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
             foreach (var renderer in renderers) renderer.sharedMaterials = new[] { material };
             if (renderers.Length == 0) throw new Exception(id + ": model has no renderer.");
             var bounds = renderers[0].bounds;
@@ -119,6 +150,7 @@ public static class MoreScrapAssetBuilder
             var collider = root.AddComponent<BoxCollider>();
             collider.center = bounds.center;
             collider.size = bounds.size;
+            if (id == "Ringhoffer2172") AddTramLights(root, visual, bounds);
             PrefabUtility.SaveAsPrefabAsset(root, Root + "/Prefabs/" + id + ".prefab");
         }
         finally { UnityEngine.Object.DestroyImmediate(root); }
@@ -129,6 +161,83 @@ public static class MoreScrapAssetBuilder
         iconImporter.alphaIsTransparency = true;
         iconImporter.mipmapEnabled = false;
         iconImporter.SaveAndReimport();
+    }
+
+    static float MeasureLength(string modelPath)
+    {
+        var probe = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(modelPath));
+        try
+        {
+            probe.transform.localScale = Vector3.one;
+            return probe.GetComponentInChildren<MeshRenderer>().bounds.size.x;
+        }
+        finally { UnityEngine.Object.DestroyImmediate(probe); }
+    }
+
+    // An optional Textures/<id>Emissive.png makes windows, lamps and the headlight lens glow.
+    static void AddEmission(Material material, string textureId)
+    {
+        var path = Root + "/Textures/" + textureId + "Emissive.png";
+        if (!File.Exists(path))
+        {
+            // Materials are reused between builds, so clear the glow left by an atlas that was removed.
+            material.SetTexture("_EmissiveColorMap", null);
+            material.SetFloat("_UseEmissiveIntensity", 0);
+            material.SetColor("_EmissiveColorLDR", Color.black);
+            material.SetColor("_EmissiveColor", Color.black);
+            UnityEditor.Rendering.HighDefinition.HDShaderUtils.ResetMaterialKeywords(material);
+            return;
+        }
+        ConfigureAtlas(path);
+        const float intensity = 4f;
+        material.SetTexture("_EmissiveColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>(path));
+        material.SetFloat("_UseEmissiveIntensity", 1);
+        material.SetFloat("_EmissiveIntensity", intensity);
+        material.SetColor("_EmissiveColorLDR", Color.white);
+        material.SetColor("_EmissiveColor", Color.white * intensity);
+        // Partly ignore exposure so the saloon still reads as lit in dark interiors.
+        material.SetFloat("_EmissiveExposureWeight", .6f);
+        UnityEditor.Rendering.HighDefinition.HDShaderUtils.ResetMaterialKeywords(material);
+        EditorUtility.SetDirty(material);
+    }
+
+    // The FBX carries empties named Light*; positions and direction come from them, so no axis is assumed here.
+    static void AddTramLights(GameObject root, GameObject visual, Bounds bounds)
+    {
+        bounds.Expand(.02f);
+        Vector3 Anchor(string name)
+        {
+            var anchor = visual.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
+            if (anchor == null) throw new Exception("Ringhoffer2172: missing light anchor " + name);
+            return anchor.position;
+        }
+        var lamp = Anchor("LightHeadlight");
+        var direction = Anchor("LightHeadlightTarget") - lamp;
+        var headlight = AddLight(root, "Headlight", LightType.Spot, lamp, bounds, new Color(1f, .90f, .72f), 35f, 9f);
+        headlight.transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
+        headlight.SetSpotAngle(70f, 25f);
+        AddLight(root, "MotorSaloonLight", LightType.Point, Anchor("LightMotorSaloon"), bounds, new Color(1f, .76f, .46f), 8f, 1.6f);
+        AddLight(root, "TrailerSaloonLight", LightType.Point, Anchor("LightTrailerSaloon"), bounds, new Color(1f, .76f, .46f), 8f, 1.6f);
+    }
+
+    static HDAdditionalLightData AddLight(GameObject root, string name, LightType type, Vector3 position, Bounds bounds,
+        Color color, float lumens, float range)
+    {
+        if (!bounds.Contains(position)) throw new Exception($"{root.name}: {name} at {position} lies outside the model.");
+        var holder = new GameObject(name);
+        holder.transform.SetParent(root.transform, false);
+        holder.transform.position = position;
+        holder.AddComponent<Light>().type = type;
+        var data = holder.AddComponent<HDAdditionalLightData>();
+        HDAdditionalLightData.InitDefaultHDAdditionalLightData(data);
+        data.EnableColorTemperature(false);
+        data.SetColor(color);
+        data.SetIntensity(lumens, LightUnit.Lumen);
+        data.SetRange(range);
+        // Shadowless and out of the fog: several carried trams must stay cheap to render.
+        data.EnableShadows(false);
+        data.affectsVolumetric = false;
+        return data;
     }
 
     // Each Textures/<modelId>Variant<n>BaseColor.png becomes a material the plugin can swap in at spawn.
@@ -183,8 +292,8 @@ public static class MoreScrapAssetBuilder
         }
         material.SetColor("_BaseColor", Color.white);
         material.SetTexture("_BaseColorMap", texture);
-        material.SetFloat("_Metallic", modelId == "QuotaMug" ? .12f : modelId == "Ringhoffer240" ? .08f : 0);
-        material.SetFloat("_Smoothness", modelId == "QuotaMug" ? .65f : modelId == "Ringhoffer240" ? .4f : .3f);
+        material.SetFloat("_Metallic", modelId == "QuotaMug" ? .12f : modelId.StartsWith("Ringhoffer") ? .08f : 0);
+        material.SetFloat("_Smoothness", modelId == "QuotaMug" ? .65f : modelId.StartsWith("Ringhoffer") ? .4f : .3f);
         material.SetFloat("_DoubleSidedEnable", 0);
         material.SetFloat("_CullMode", 2);
         material.SetFloat("_CullModeForward", 2);
