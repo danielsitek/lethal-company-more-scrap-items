@@ -9,7 +9,7 @@
 - První test ukázal, že s úchopem vozu 240 mířil reflektor k hráči a předek vozu se nevešel do záběru. Pro 2172 je nová výchozí pozice (0,01, 0,43, −0,05) m a rotace (0°, 0°, 270°). Při přepnutí na prázdný slot zůstal světelný kužel viditelný.
 - Plugin Release se sestavil bez chyb a varování. `Validate-Release.py` ověřil metadata a obsah instalačního ZIPu 0.1.0. Ve vývojovém profilu `MoreScrapItems-Dev` byly aktualizovány DLL i AssetBundle.
 - Lethal Company v81, místní hostitel v režimu Local-only. Všechny čtyři předměty se vytvořily, šly zvednout na první pokus a odložit. Rámeček se při obou zvednutích a odloženích správně přepnul. U obou tramvají log potvrdil přehrávání `Ringhoffer240Bell` a mezeru nad podlahou 0,0000 m. U soupravy byly vidět oba vozy v ruce, ikona v inventáři, osvětlení interiérů i kužel reflektoru před hráčem a po odložení.
-- `TEST_SCAN_NODE` potvrdil názvy a testovací hodnoty 80, 135, 165 a 165. Při pokusu o sken se na obrazovce neukázaly popisky. Neověřena zůstává také slyšitelnost zvonku a hra s druhým klientem.
+- Při prvním testu skener nezobrazil popisky. Po přidání vlastního kinematického tělesa na `ScanNode` našel testovací paprsek přes `RaycastHit.transform` správnou komponentu u všech čtyř předmětů. `TEST_SCAN_NODE` potvrdil názvy a hodnoty 80, 135, 165 a 165. Po odložení soupravy a skenu pravým tlačítkem se na obrazovce zobrazil název `Ringhoffer 2172 tram` a hodnota 165. Popisky ostatních předmětů nebyly samostatně vizuálně ověřeny. Slyšitelnost zvonku a hra s druhým klientem zůstávají neověřené.
 - Po testu byly vývojové volby vypnuty a shoda uložených pozic se zálohou ověřena kontrolními součty. Před vydáním znovu připravit `release-inputs/` podle [návodu](release.md).
 
 ## Portrét Síriuse — 2026-09-30

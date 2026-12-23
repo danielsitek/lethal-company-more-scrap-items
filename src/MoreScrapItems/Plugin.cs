@@ -109,6 +109,9 @@ public sealed class Plugin : BaseUnityPlugin
         prop.propBody = body; prop.propColliders = new Collider[] { collider }; prop.mainObjectRenderer = renderers[0];
         var scanner = new GameObject("ScanNode"); scanner.transform.SetParent(prefab.transform, false);
         scanner.layer = LayerMask.NameToLayer("ScanNode"); scanner.transform.localPosition = collider.center;
+        // The HUD looks up ScanNodeProperties on RaycastHit.transform, which follows the attached body.
+        var scanBody = scanner.AddComponent<Rigidbody>();
+        scanBody.isKinematic = true; scanBody.useGravity = false;
         var scanCollider = scanner.AddComponent<BoxCollider>(); scanCollider.size = collider.size;
         var scan = scanner.AddComponent<ScanNodeProperties>();
         scan.headerText = title; scan.subText = "Value: $0"; scan.nodeType = 2;
@@ -168,9 +171,14 @@ public sealed class Plugin : BaseUnityPlugin
             prop.SetScrapValue((registered[index].minValue + registered[index].maxValue) / 2);
             spawned.Add(prop);
             Logger.LogInfo("TEST_SPAWN_COMPLETE " + registered[index].itemName);
+        }
+        yield return new WaitForFixedUpdate();
+        foreach (var prop in spawned)
+        {
             var node = prop.GetComponentInChildren<ScanNodeProperties>();
-            if (node == null || node.headerText != registered[index].itemName || node.scrapValue != prop.scrapValue)
-                Logger.LogError($"Invalid scan node for {registered[index].name}.");
+            if (node == null || node.headerText != prop.itemProperties.itemName || node.scrapValue != prop.scrapValue
+                || !ScanRayHitsNode(node))
+                Logger.LogError($"Invalid or unreachable scan node for {prop.itemProperties.name}.");
             else
                 Logger.LogInfo($"TEST_SCAN_NODE {node.headerText}: {node.subText}");
         }
@@ -236,6 +244,16 @@ public sealed class Plugin : BaseUnityPlugin
                 LogFrameState(prop, "placed");
             }
         }
+    }
+
+    private static bool ScanRayHitsNode(ScanNodeProperties node)
+    {
+        var collider = node.GetComponent<BoxCollider>();
+        if (collider == null) return false;
+        var bounds = collider.bounds;
+        var origin = bounds.center + Vector3.up * (bounds.extents.y + .1f);
+        return Physics.RaycastAll(origin, Vector3.down, bounds.size.y + .2f, LayerMask.GetMask("ScanNode"))
+            .Any(hit => hit.collider == collider && hit.transform.GetComponent<ScanNodeProperties>() == node);
     }
 
     private void LogFrameState(PhysicsProp prop, string expected)
