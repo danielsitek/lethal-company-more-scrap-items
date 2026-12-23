@@ -31,7 +31,7 @@ textures_dir = root / 'Assets/MoreScrapItems/Textures'
 report_path = art_dir / 'optimization-report.json'
 report = json.loads(report_path.read_text(encoding='utf-8')) if report_path.is_file() else {}
 # Generated models without an optimization-report entry: expected size in metres (x, y, z; None = unchecked).
-EXPECTED_SIZE = {'Ringhoffer240': (.540, None, None), 'Ringhoffer2172': (.994, .1043, .2065)}
+EXPECTED_SIZE = {'Ringhoffer240': (.540, None, None), 'Ringhoffer2172': (1.094, .1148, .2273)}
 # Z-up trams built like Ringhoffer240 keep the axis conversion on the FBX root instead of baking it.
 UNBAKED_AXIS_MODELS = {'Ringhoffer240', 'Ringhoffer2172'}
 # Models made of several rigid meshes; every other model has exactly one, named after the item.

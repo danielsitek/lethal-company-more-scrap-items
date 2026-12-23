@@ -31,7 +31,7 @@ Run these commands from the project root. **Skip the first command after manual 
 
 The model has 3,992 triangles. The truck mechanics are painted on the atlas to give the tram the appearance of a hand-held toy.
 
-- Geometry is written in real meters and scaled once at the end; `LENGTH` (0.994 m over the couplers) sets the finished size. After changing it or the shape, update `EXPECTED_SIZE` in `Export-Edited-Model.py`, and `Ringhoffer2172Length` in `MoreScrapAssetBuilder.cs` if the length changed.
+- Geometry is written in real meters and scaled once at the end; `LENGTH` (1.094 m over the couplers) sets the finished size. After changing it or the shape, update `EXPECTED_SIZE` in `Export-Edited-Model.py`, and `Ringhoffer2172Length` in `MoreScrapAssetBuilder.cs` if the length changed.
 - Dimensions come from published drawings of sister cars 2051 and 1404. That 1419 is the trailer in the July 2024 line 42 set is likely but not confirmed.
 - Paint, wood, canvas, iron, fleet numbers, and the crest are images generated with Gemini, stored in `Art/Source/Ringhoffer2172`. The script tints them and paints the lining, lettering, and layout itself, so it needs no network access.
 - The windows are real openings with a modeled interior. The material is single-sided, so every visible surface needs its own outward-facing polygon.

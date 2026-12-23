@@ -35,7 +35,7 @@ models = root / 'Assets/MoreScrapItems/Models'
 textures = root / 'Assets/MoreScrapItems/Textures'
 
 ID = 'Ringhoffer2172'
-LENGTH = .994         # finished length over couplers in metres
+LENGTH = 1.094        # finished length over couplers in metres
 SIZE, SS = 512, 4     # atlas size and supersampling factor
 MAX_TRIANGLES = 4000
 

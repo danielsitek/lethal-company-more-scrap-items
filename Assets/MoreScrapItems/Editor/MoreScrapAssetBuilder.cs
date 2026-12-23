@@ -10,7 +10,7 @@ using UnityEngine.Rendering.HighDefinition;
 public static class MoreScrapAssetBuilder
 {
     const string Root = "Assets/MoreScrapItems";
-    const float Ringhoffer2172Length = .994f;
+    const float Ringhoffer2172Length = 1.094f;
 
     static MoreScrapAssetBuilder()
     {
