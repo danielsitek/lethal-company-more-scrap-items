@@ -66,10 +66,17 @@ public static class MoreScrapAssetBuilder
                 {
                     if (Mathf.Abs(bounds.size.x - Ringhoffer2172Length) > .005f)
                         throw new Exception($"Ringhoffer2172 must be {Ringhoffer2172Length} m long in Unity; got {bounds.size.x:F4} m.");
-                    if (prefab.GetComponentsInChildren<HDAdditionalLightData>().Length != 3)
+                    var lights = prefab.GetComponentsInChildren<HDAdditionalLightData>();
+                    if (lights.Length != 3 || lights.Count(l => l.type == HDLightType.Spot) != 1 ||
+                        lights.Count(l => l.type == HDLightType.Point) != 2)
                         throw new Exception("Ringhoffer2172: expected a headlight and two saloon lights.");
+                    var material = renderers[0].sharedMaterial;
+                    var emission = material.GetTexture("_EmissiveColorMap") as Texture2D;
+                    if (emission == null || emission.width != 512 || emission.height != 512 ||
+                        emission.mipmapCount <= 1 || !material.IsKeywordEnabled("_EMISSIVE_COLOR_MAP"))
+                        throw new Exception("Ringhoffer2172: expected an active 512x512 emissive atlas with mipmaps.");
                 }
-                report.Add($"{prefab.name} triangles={triangles} renderers={renderers.Length} materials=1 texture={texture.width}x{texture.height} format={texture.format} mipmaps={texture.mipmapCount} bounds={bounds.size}");
+                report.Add($"{prefab.name} triangles={triangles} renderers={renderers.Length} materials=1 texture={texture.width}x{texture.height} format={texture.format} mipmaps={texture.mipmapCount} bounds={bounds.size:F4}");
             }
             foreach (var path in mugVariants)
             {
@@ -121,6 +128,10 @@ public static class MoreScrapAssetBuilder
         }
         var texturePath = Root + "/Textures/" + textureId + "BaseColor.png";
         ConfigureAtlas(texturePath);
+        // Finish texture reimports before instantiating the FBX. Reimporting its
+        // emissive atlas can otherwise invalidate the instance during a rebuild.
+        var material = CreateMaterial(textureId + "Atlas", textureId, AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
+        AddEmission(material, textureId);
 
         var root = new GameObject(id);
         try
@@ -128,11 +139,10 @@ public static class MoreScrapAssetBuilder
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
             if (model == null) throw new Exception("Missing model: " + modelPath);
             var visual = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            if (id == "Ringhoffer2172") visual.name = "TramSet";
             visual.transform.SetParent(root.transform, false);
             visual.transform.localScale = Vector3.one * scale;
             var renderers = visual.GetComponentsInChildren<MeshRenderer>();
-            var material = CreateMaterial(textureId + "Atlas", textureId, AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
-            AddEmission(material, textureId);
             foreach (var renderer in renderers) renderer.sharedMaterials = new[] { material };
             if (renderers.Length == 0) throw new Exception(id + ": model has no renderer.");
             var bounds = renderers[0].bounds;
@@ -203,11 +213,11 @@ public static class MoreScrapAssetBuilder
         }
         var lamp = Anchor("LightHeadlight");
         var direction = Anchor("LightHeadlightTarget") - lamp;
-        var headlight = AddLight(root, "Headlight", LightType.Spot, lamp, bounds, new Color(1f, .90f, .72f), 250f, 9f);
+        var headlight = AddLight(root, "Headlight", LightType.Spot, lamp, bounds, new Color(1f, .90f, .72f), 35f, 9f);
         headlight.transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
         headlight.SetSpotAngle(70f, 25f);
-        AddLight(root, "MotorSaloonLight", LightType.Point, Anchor("LightMotorSaloon"), bounds, new Color(1f, .76f, .46f), 25f, 1.6f);
-        AddLight(root, "TrailerSaloonLight", LightType.Point, Anchor("LightTrailerSaloon"), bounds, new Color(1f, .76f, .46f), 25f, 1.6f);
+        AddLight(root, "MotorSaloonLight", LightType.Point, Anchor("LightMotorSaloon"), bounds, new Color(1f, .76f, .46f), 8f, 1.6f);
+        AddLight(root, "TrailerSaloonLight", LightType.Point, Anchor("LightTrailerSaloon"), bounds, new Color(1f, .76f, .46f), 8f, 1.6f);
     }
 
     static HDAdditionalLightData AddLight(GameObject root, string name, LightType type, Vector3 position, Bounds bounds,

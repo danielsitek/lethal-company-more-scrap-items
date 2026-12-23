@@ -82,11 +82,13 @@ public sealed class Plugin : BaseUnityPlugin
         item.verticalOffset = collider.size.y / 2;
         item.positionOffset = id switch {
             "QuotaMug" => new Vector3(.015f,.22f,-.02f),
-            "Ringhoffer240" or "Ringhoffer2172" => new Vector3(-.05f,.20f,-.10f),
+            "Ringhoffer240" => new Vector3(-.05f,.20f,-.10f),
+            "Ringhoffer2172" => new Vector3(.01f,.43f,-.05f),
             _ => new Vector3(.18f,.24f,0)
         };
         // The game's hand anchor has a quarter-turn roll: compensate so each model stays upright.
-        item.rotationOffset = new Vector3(0,180,90);
+        // Face the motor car away from the player so its headlight illuminates the path.
+        item.rotationOffset = id == "Ringhoffer2172" ? new Vector3(0,0,270) : new Vector3(0,180,90);
         var position = Config.Bind("Holding", id + "Position", item.positionOffset, "Position relative to the game's hand anchor, in metres.");
         var rotation = Config.Bind("Holding", id + "Rotation", item.rotationOffset, "Rotation relative to the game's hand anchor, in degrees.");
         poses[id] = (position, rotation);
@@ -159,11 +161,18 @@ public sealed class Plugin : BaseUnityPlugin
         for (int index = 0; index < registered.Count; index++)
         {
             var player = playerController.transform;
-            var instance = Instantiate(registered[index].spawnPrefab, player.position + player.forward * 1.5f + player.right * (index * .6f - .3f) + Vector3.up, Quaternion.identity);
+            var lateralOffset = (index - (registered.Count - 1) * .5f) * .6f;
+            var instance = Instantiate(registered[index].spawnPrefab, player.position + player.forward * 1.5f + player.right * lateralOffset + Vector3.up, Quaternion.identity);
             instance.GetComponent<Unity.Netcode.NetworkObject>().Spawn();
-            instance.GetComponent<PhysicsProp>().SetScrapValue((registered[index].minValue + registered[index].maxValue) / 2);
-            spawned.Add(instance.GetComponent<PhysicsProp>());
+            var prop = instance.GetComponent<PhysicsProp>();
+            prop.SetScrapValue((registered[index].minValue + registered[index].maxValue) / 2);
+            spawned.Add(prop);
             Logger.LogInfo("TEST_SPAWN_COMPLETE " + registered[index].itemName);
+            var node = prop.GetComponentInChildren<ScanNodeProperties>();
+            if (node == null || node.headerText != registered[index].itemName || node.scrapValue != prop.scrapValue)
+                Logger.LogError($"Invalid scan node for {registered[index].name}.");
+            else
+                Logger.LogInfo($"TEST_SCAN_NODE {node.headerText}: {node.subText}");
         }
         if (!testHolding!.Value) yield break;
         yield return new WaitForSeconds(6);
