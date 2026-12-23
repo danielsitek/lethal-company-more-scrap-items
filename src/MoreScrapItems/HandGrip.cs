@@ -31,7 +31,9 @@ public sealed class HandGrip : MonoBehaviour
     private readonly Quaternion[] written = new Quaternion[BoneNames.Length + 1];
     private readonly bool[] posed = new bool[BoneNames.Length + 1];
     private Transform? anchor;
-    private float handWeight, fingerWeight;
+    private float handWeight;
+    private Transform? upperArm;
+    private Vector3 armRest, armWritten;
 
     public bool Active => posed[1];
 
@@ -45,9 +47,19 @@ public sealed class HandGrip : MonoBehaviour
         // Ladders, levers and terminals animate the arm themselves.
         bool busy = player!.inSpecialInteractAnimation || player.isClimbingLadder;
         handWeight = Mathf.MoveTowards(handWeight, busy ? 0 : 1, Time.deltaTime / BlendTime);
-        fingerWeight = Mathf.MoveTowards(fingerWeight, 1, Time.deltaTime / BlendTime);
+        // Only the first-person arms sit this close to the camera. Move the entire
+        // right arm with the grip to keep the coupler visible below the motor car.
+        if (anchor == player.localItemHolder && bones[0] != null)
+        {
+            var arm = bones[0]!.parent.parent;
+            if (upperArm == null || !arm.localPosition.Equals(armWritten)) armRest = arm.localPosition;
+            upperArm = arm;
+            var offset = player.gameplayCamera.transform.TransformDirection(0, .12f, .14f);
+            arm.localPosition = armRest + arm.parent.InverseTransformVector(offset) * handWeight;
+            armWritten = arm.localPosition;
+        }
         Apply(0, null, handWeight);
-        for (int i = 0; i < Pose.Length; i++) Apply(i + 1, FingerRotation(i), fingerWeight);
+        for (int i = 0; i < Pose.Length; i++) Apply(i + 1, FingerRotation(i), handWeight);
     }
 
     private static Quaternion FingerRotation(int index)
@@ -92,7 +104,9 @@ public sealed class HandGrip : MonoBehaviour
             posed[i] = false;
         }
         anchor = null;
-        handWeight = fingerWeight = 0;
+        if (upperArm != null && upperArm.localPosition.Equals(armWritten)) upperArm.localPosition = armRest;
+        upperArm = null;
+        handWeight = 0;
     }
 
     private void OnDisable() => Release();

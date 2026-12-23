@@ -245,6 +245,25 @@ public sealed class Plugin : BaseUnityPlugin
                 yield return new WaitForSeconds(1);
                 if (second == 5) LogTramState(prop, "held");
             }
+            if (prop is TramSetProp && playerController.currentlyHeldObjectServer == prop)
+            {
+                // Use the game's inventory path so the test covers both PocketItem and EquipItem.
+                int slot = playerController.currentItemSlot;
+                int empty = Array.FindIndex(playerController.ItemSlots, item => item == null);
+                var switchSlot = playerController.GetType().GetMethod("SwitchToItemSlot",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (empty >= 0 && switchSlot != null)
+                {
+                    switchSlot.Invoke(playerController, new object?[] { empty, null });
+                    yield return new WaitForSeconds(1);
+                    LogTramState(prop, "pocketed");
+                    switchSlot.Invoke(playerController, new object?[] { slot, null });
+                    yield return new WaitForSeconds(2);
+                    LogTramState(prop, "reequipped");
+                }
+                else Logger.LogWarning("Skipped tram inventory test: need an empty slot and SwitchToItemSlot.");
+            }
+            if (playerController.currentlyHeldObjectServer != prop) yield break;
             playerController.DiscardHeldObject();
             yield return new WaitForSeconds(.7f);
             if (prop.itemProperties.name is "Ringhoffer240" or "Ringhoffer2172")
@@ -256,6 +275,9 @@ public sealed class Plugin : BaseUnityPlugin
             if (prop.itemProperties.name is "Ringhoffer240" or "Ringhoffer2172")
             {
                 var bounds = prop.mainObjectRenderer.bounds;
+                // The game places the whole set at the drop point, between the two cars.
+                foreach (var renderer in prop.GetComponentsInChildren<MeshRenderer>())
+                    bounds.Encapsulate(renderer.bounds);
                 if (Physics.Raycast(bounds.center + Vector3.up * .5f, Vector3.down, out var floor, 2,
                     LayerMask.GetMask("Room", "Colliders"), QueryTriggerInteraction.Ignore))
                     Logger.LogInfo($"TRAM_FLOOR gap={bounds.min.y - floor.point.y:F4}; bounds={bounds.size}");
@@ -310,9 +332,14 @@ public sealed class Plugin : BaseUnityPlugin
     private void LogTramState(PhysicsProp prop, string expected)
     {
         if (prop is not TramSetProp tram) return;
-        bool held = expected == "held";
-        bool valid = tram.LightsOn && tram.GetComponent<HandGrip>().Active == held && (held || tram.TrailerBend < .01f);
-        Logger.LogInfo($"TRAM_STATE expected={expected}; valid={valid}; lights={tram.LightsOn}; grip={tram.GetComponent<HandGrip>().Active}; trailerBend={tram.TrailerBend:F1}");
+        bool held = expected is "held" or "reequipped";
+        bool pocketed = expected == "pocketed";
+        int lit = tram.GetComponentsInChildren<Light>(true).Count(lamp => lamp.isActiveAndEnabled);
+        bool grip = tram.GetComponent<HandGrip>().Active;
+        float bend = tram.TrailerBend;
+        bool valid = tram.isPocketed == pocketed && lit == (pocketed ? 0 : 3) && grip == held &&
+            (held ? bend > 1f : bend < .01f);
+        Logger.LogInfo($"TRAM_STATE expected={expected}; valid={valid}; lit={lit}; grip={grip}; trailerBend={bend:F1}");
         if (!valid) Logger.LogError("Tram set presentation did not match the grab state.");
     }
 
