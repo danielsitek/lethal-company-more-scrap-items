@@ -30,6 +30,10 @@ models_dir = root / 'Assets/MoreScrapItems/Models'
 textures_dir = root / 'Assets/MoreScrapItems/Textures'
 report_path = art_dir / 'optimization-report.json'
 report = json.loads(report_path.read_text(encoding='utf-8')) if report_path.is_file() else {}
+# Generated models without an optimization-report entry: expected size in metres (x, y, z; None = unchecked).
+EXPECTED_SIZE = {'Ringhoffer240': (.540, None, None), 'Ringhoffer2172': (.994, .168, .312)}
+# Z-up trams built like Ringhoffer240 keep the axis conversion on the FBX root instead of baking it.
+UNBAKED_AXIS_MODELS = {'Ringhoffer240', 'Ringhoffer2172'}
 
 if args.model:
     if Path(args.model).name != args.model or args.model in ('.', '..') or not args.model.isidentifier():
@@ -90,8 +94,12 @@ def check_and_export(name):
             if any(abs(low[i]-previous[0][i]) > .002 or abs(high[i]-previous[1][i]) > .002
                    for i in range(3)):
                 raise RuntimeError(f'{name}: bounds changed; review held pose and collision, then use --allow-bounds-change.')
-        elif name == 'Ringhoffer240' and abs((high.x - low.x) - .540) > .002:
-            raise RuntimeError(f'{name}: expected a 0.540 m long model; use --allow-bounds-change after reviewing the size.')
+        elif name in EXPECTED_SIZE:
+            size = high - low
+            if any(expected is not None and abs(size[i] - expected) > .002
+                   for i, expected in enumerate(EXPECTED_SIZE[name])):
+                raise RuntimeError(f'{name}: expected size {EXPECTED_SIZE[name]} m, got {tuple(round(v, 4) for v in size)}; '
+                                   'use --allow-bounds-change after reviewing the size.')
 
     if args.validate_only:
         print(f'MANUAL_MODEL_VALID {name}: {len(mesh.loop_triangles)} triangles, dimensions={tuple(high-low)}')
@@ -104,7 +112,7 @@ def check_and_export(name):
     bpy.ops.export_scene.fbx(
         filepath=str(target), use_selection=True, object_types={'MESH'},
         axis_forward='-Z', axis_up='Y', apply_unit_scale=True,
-        bake_space_transform=name != 'Ringhoffer240', add_leaf_bones=False,
+        bake_space_transform=name not in UNBAKED_AXIS_MODELS, add_leaf_bones=False,
         use_mesh_modifiers=True, mesh_smooth_type='FACE',
         path_mode='STRIP', bake_anim=False,
     )

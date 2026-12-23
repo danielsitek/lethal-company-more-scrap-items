@@ -20,7 +20,7 @@ Before exporting, the script checks for a single mesh, a single UV map and mater
 
 An optional second atlas `<ID>Emissive.png` (512 × 512, same UVs) holds the glowing parts; the exporter accepts it if it is packed and matches the external file. `Ringhoffer2172` uses it for the lit windows and the headlight. The Unity builder does not yet connect it to the material.
 
-`Create-Ringhoffer2172.py` overwrites the `.blend`, both atlases, and the icon of motor car 2172 with its trailer; then export the FBX with `Export-Edited-Model.py --model Ringhoffer2172`. The scale of the whole set is the `SCALE` constant at the top of the script.
+`Create-Ringhoffer2172.py` overwrites the `.blend`, both atlases, and the icon of motor car 2172 with its trailer; then export the FBX with `Export-Edited-Model.py --model Ringhoffer2172`. The scale of the whole set is the `SCALE` constant at the top of the script; after changing it, update `EXPECTED_SIZE` in `Export-Edited-Model.py` or export with `--allow-bounds-change`. Like `Ringhoffer240`, the FBX keeps the axis conversion on its root. The 2172 set is not yet in the Unity builder or the plugin, so the bundle does not contain it. Adding it to the builder also requires adding it to the `globalScale` 100 condition in `MakeModel` and connecting the emissive atlas to the material.
 
 `Optimize-Models.py` uses the original files in `Art/Source` and overwrites the optimized mug and frame `.blend` files; do not run it after manual edits. `Create-Ringhoffer240.py` overwrites the tram `.blend`, FBX, atlas, and icon. For manual tram changes, use only `Export-Edited-Model.py`.
 
