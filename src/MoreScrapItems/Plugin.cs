@@ -104,9 +104,11 @@ public sealed class Plugin : BaseUnityPlugin
             item.verticalOffset = collider.size.y / 2 - collider.center.y - .04f;
         }
         item.spawnPrefab = prefab;
-        var prop = prefab.AddComponent<PhysicsProp>();
+        var prop = id == "Ringhoffer2172" ? prefab.AddComponent<TramSetProp>() : prefab.AddComponent<PhysicsProp>();
+        // Multi-part models name the main mesh after the item.
+        var mainRenderer = renderers.FirstOrDefault(renderer => renderer.name == id) ?? renderers[0];
         prop.itemProperties = item; prop.grabbable = true; prop.grabbableToEnemies = true;
-        prop.propBody = body; prop.propColliders = new Collider[] { collider }; prop.mainObjectRenderer = renderers[0];
+        prop.propBody = body; prop.propColliders = new Collider[] { collider }; prop.mainObjectRenderer = mainRenderer;
         var scanner = new GameObject("ScanNode"); scanner.transform.SetParent(prefab.transform, false);
         scanner.layer = LayerMask.NameToLayer("ScanNode"); scanner.transform.localPosition = collider.center;
         // The HUD looks up ScanNodeProperties on RaycastHit.transform, which follows the attached body.
@@ -118,6 +120,8 @@ public sealed class Plugin : BaseUnityPlugin
         scan.maxRange = 13; scan.minRange = 1; scan.requiresLineOfSight = true;
         if (id == "QuotaMug")
             prefab.AddComponent<MaterialVariant>().Configure(prop, renderers[0], LoadMaterialVariants(id));
+        if (prop is TramSetProp tram)
+            tram.Configure(visual.GetComponentsInChildren<Light>(true));
         if (id == "MoonFrame")
         {
             var placed = assets.LoadAsset<GameObject>("Assets/MoreScrapItems/Prefabs/MoonFramePlaced.prefab");

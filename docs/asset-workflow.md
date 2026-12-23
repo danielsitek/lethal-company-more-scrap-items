@@ -38,7 +38,7 @@ The model has 3,992 triangles. The truck mechanics are painted on the atlas to g
 - The cars are two rigid meshes, `Ringhoffer2172` and `Ringhoffer2172Trailer`, sharing one material and the origin of the whole set. Keep both names. No armature is needed: `TrailerPivot` marks the joint between the coupler heads.
 - Keep five visible, selectable empties named `TrailerPivot`, `LightHeadlight`, `LightHeadlightTarget`, `LightMotorSaloon` and `LightTrailerSaloon`. The headlight and target must occupy different positions. The exporter includes them in the FBX, and `AddTramLights` in the Unity builder places HDRP lights there. The Blender lights are only a preview. Tune brightness and range in `AddTramLights`, and the glow in `AddEmission`.
 
-The builder puts the prefab with its lights into the bundle. The game hides only the renderers of a pocketed item, so the lights keep shining from the inventory; this is intentional.
+The builder puts the prefab with its lights into the bundle. The game hides only the renderers of a pocketed item, so `TramSetProp` turns the lights off in the inventory and back on when the tram is taken out or dropped.
 
 `Optimize-Models.py` uses the original files in `Art/Source` and overwrites the optimized mug and frame `.blend` files; do not run it after manual edits. `Create-Ringhoffer240.py` overwrites the tram `.blend`, FBX, atlas, and icon. For manual tram changes, use only `Export-Edited-Model.py`.
 
