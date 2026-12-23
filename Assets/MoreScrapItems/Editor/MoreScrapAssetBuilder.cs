@@ -51,14 +51,20 @@ public static class MoreScrapAssetBuilder
                 var meshes = prefab.GetComponentsInChildren<MeshFilter>();
                 var renderers = prefab.GetComponentsInChildren<MeshRenderer>();
                 var triangles = meshes.Sum(m => m.sharedMesh.triangles.Length / 3);
-                if (triangles == 0 || renderers.Length != 1 || renderers[0].sharedMaterials.Length != 1)
-                    throw new Exception(prefab.name + ": expected a nonempty mesh with one renderer and one material.");
+                // The 2172 trailer is a separate mesh so that the plugin can swing it on the coupler.
+                var parts = prefab.name == "Ringhoffer2172" ? new[] { prefab.name, prefab.name + "Trailer" } : null;
+                if (triangles == 0 || renderers.Length != (parts?.Length ?? 1) ||
+                    renderers.Any(r => r.sharedMaterials.Length != 1 || r.sharedMaterial != renderers[0].sharedMaterial))
+                    throw new Exception(prefab.name + ": expected nonempty meshes with one shared material and one renderer per part.");
+                if (parts != null && (parts.Except(renderers.Select(r => r.name)).Any() ||
+                    prefab.GetComponentsInChildren<Transform>(true).All(t => t.name != "TrailerPivot")))
+                    throw new Exception(prefab.name + ": expected the motor car, its trailer and the TrailerPivot anchor.");
                 if (meshes.Any(m => m.sharedMesh.uv.Length != m.sharedMesh.vertexCount))
                     throw new Exception(prefab.name + ": missing texture UVs.");
                 var texture = renderers[0].sharedMaterial.GetTexture("_BaseColorMap") as Texture2D;
                 if (texture == null || texture.width != 512 || texture.height != 512 || texture.mipmapCount <= 1)
                     throw new Exception(prefab.name + ": expected a 512x512 atlas with mipmaps.");
-                var bounds = renderers[0].bounds;
+                var bounds = CombinedBounds(renderers);
                 if (prefab.name == "Ringhoffer240" &&
                     (bounds.size.x < .535f || bounds.size.x > .545f))
                     throw new Exception($"Ringhoffer240 must be 0.540 m long in Unity; got {bounds.size.x:F4} m.");
@@ -145,8 +151,7 @@ public static class MoreScrapAssetBuilder
             var renderers = visual.GetComponentsInChildren<MeshRenderer>();
             foreach (var renderer in renderers) renderer.sharedMaterials = new[] { material };
             if (renderers.Length == 0) throw new Exception(id + ": model has no renderer.");
-            var bounds = renderers[0].bounds;
-            foreach (var renderer in renderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
+            var bounds = CombinedBounds(renderers);
             var collider = root.AddComponent<BoxCollider>();
             collider.center = bounds.center;
             collider.size = bounds.size;
@@ -163,13 +168,20 @@ public static class MoreScrapAssetBuilder
         iconImporter.SaveAndReimport();
     }
 
+    static Bounds CombinedBounds(MeshRenderer[] renderers)
+    {
+        var bounds = renderers[0].bounds;
+        foreach (var renderer in renderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
+        return bounds;
+    }
+
     static float MeasureLength(string modelPath)
     {
         var probe = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(modelPath));
         try
         {
             probe.transform.localScale = Vector3.one;
-            return probe.GetComponentInChildren<MeshRenderer>().bounds.size.x;
+            return CombinedBounds(probe.GetComponentsInChildren<MeshRenderer>()).size.x;
         }
         finally { UnityEngine.Object.DestroyImmediate(probe); }
     }

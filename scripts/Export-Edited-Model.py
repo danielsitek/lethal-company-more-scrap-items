@@ -34,7 +34,9 @@ report = json.loads(report_path.read_text(encoding='utf-8')) if report_path.is_f
 EXPECTED_SIZE = {'Ringhoffer240': (.540, None, None), 'Ringhoffer2172': (.994, .1043, .2065)}
 # Z-up trams built like Ringhoffer240 keep the axis conversion on the FBX root instead of baking it.
 UNBAKED_AXIS_MODELS = {'Ringhoffer240', 'Ringhoffer2172'}
-TRAM_SET_ANCHORS = ('LightHeadlight', 'LightHeadlightTarget', 'LightMotorSaloon', 'LightTrailerSaloon')
+# Models made of several rigid meshes; every other model has exactly one, named after the item.
+MODEL_PARTS = {'Ringhoffer2172': ('Ringhoffer2172', 'Ringhoffer2172Trailer')}
+TRAM_SET_ANCHORS = ('TrailerPivot', 'LightHeadlight', 'LightHeadlightTarget', 'LightMotorSaloon', 'LightTrailerSaloon')
 
 if args.model:
     if Path(args.model).name != args.model or args.model in ('.', '..') or not args.model.isidentifier():
@@ -53,19 +55,24 @@ def check_and_export(name):
         raise RuntimeError(f'{name}: missing Blender source {source}')
     bpy.ops.wm.open_mainfile(filepath=str(source))
     meshes = [obj for obj in bpy.context.scene.objects if obj.type == 'MESH']
-    if len(meshes) != 1 or meshes[0].name != name:
-        raise RuntimeError(f'{name}: expected one mesh object named {name}.')
-    obj = meshes[0]
-    mesh = obj.data
-    mesh.calc_loop_triangles()
-    if not mesh.loop_triangles or len(mesh.uv_layers) != 1 or len(mesh.materials) != 1:
-        raise RuntimeError(f'{name}: expected triangles, one UV map, and one material.')
-    if (obj.hide_render or any(abs(v) > 1e-6 for v in obj.location)
-            or any(abs(v) > 1e-6 for v in obj.rotation_euler)
-            or any(abs(v-1) > 1e-6 for v in obj.scale)):
-        raise RuntimeError(f'{name}: keep the mesh visible at the original origin, rotation, and scale.')
+    parts = MODEL_PARTS.get(name, (name,))
+    if sorted(obj.name for obj in meshes) != sorted(parts):
+        raise RuntimeError(f'{name}: expected exactly these mesh objects: {", ".join(parts)}.')
+    meshes.sort(key=lambda obj: parts.index(obj.name))
+    for obj in meshes:
+        mesh = obj.data
+        mesh.calc_loop_triangles()
+        if not mesh.loop_triangles or len(mesh.uv_layers) != 1 or len(mesh.materials) != 1:
+            raise RuntimeError(f'{obj.name}: expected triangles, one UV map, and one material.')
+        if (obj.hide_render or any(abs(v) > 1e-6 for v in obj.location)
+                or any(abs(v) > 1e-6 for v in obj.rotation_euler)
+                or any(abs(v-1) > 1e-6 for v in obj.scale)):
+            raise RuntimeError(f'{obj.name}: keep the mesh visible at the original origin, rotation, and scale.')
+    triangles = sum(len(obj.data.loop_triangles) for obj in meshes)
 
-    material = mesh.materials[0]
+    material = meshes[0].data.materials[0]
+    if any(obj.data.materials[0] != material for obj in meshes):
+        raise RuntimeError(f'{name}: all parts must share one material.')
     if not material or not material.use_nodes:
         raise RuntimeError(f'{name}: expected a node-based material with one packed atlas.')
     images = [node.image for node in material.node_tree.nodes
@@ -88,7 +95,7 @@ def check_and_export(name):
         if tuple(image.size) != (512, 512):
             raise RuntimeError(f'{name}: expected a 512x512 atlas, got {tuple(image.size)}.')
 
-    anchors = {a.name: a for a in bpy.context.scene.objects if a.type == 'EMPTY' and a.name.startswith('Light')}
+    anchors = {a.name: a for a in bpy.context.scene.objects if a.type == 'EMPTY' and (a.name.startswith('Light') or a.name in TRAM_SET_ANCHORS)}
     if name == 'Ringhoffer2172':
         for key in TRAM_SET_ANCHORS:
             if key not in anchors or not anchors[key].visible_get() or anchors[key].hide_select:
@@ -98,7 +105,7 @@ def check_and_export(name):
         if (target_pos - lamp).length < 1e-6:
             raise RuntimeError(f'{name}: the headlight and its target must be at different positions.')
 
-    vertices = [obj.matrix_world @ vertex.co for vertex in mesh.vertices]
+    vertices = [obj.matrix_world @ vertex.co for obj in meshes for vertex in obj.data.vertices]
     low = Vector(min(v[i] for v in vertices) for i in range(3))
     high = Vector(max(v[i] for v in vertices) for i in range(3))
     if not args.allow_bounds_change:
@@ -115,17 +122,18 @@ def check_and_export(name):
                                    'use --allow-bounds-change after reviewing the size.')
 
     if args.validate_only:
-        print(f'MANUAL_MODEL_VALID {name}: {len(mesh.loop_triangles)} triangles, dimensions={tuple(high-low)}')
+        print(f'MANUAL_MODEL_VALID {name}: {triangles} triangles, dimensions={tuple(high-low)}')
         return
     if not target.parent.is_dir():
         raise RuntimeError(f'{name}: missing Unity Models directory {target.parent}')
     bpy.ops.object.select_all(action='DESELECT')
-    obj.select_set(True)
+    for obj in meshes:
+        obj.select_set(True)
     for anchor in anchors.values():
         anchor.select_set(True)
         if name == 'Ringhoffer2172' and anchor.name in TRAM_SET_ANCHORS and not anchor.select_get():
             raise RuntimeError(f'{name}: could not select {anchor.name} for export.')
-    bpy.context.view_layer.objects.active = obj
+    bpy.context.view_layer.objects.active = meshes[0]
     bpy.ops.export_scene.fbx(
         filepath=str(target), use_selection=True, object_types={'MESH', 'EMPTY'},
         axis_forward='-Z', axis_up='Y', apply_unit_scale=True,
@@ -133,7 +141,7 @@ def check_and_export(name):
         use_mesh_modifiers=True, mesh_smooth_type='FACE',
         path_mode='STRIP', bake_anim=False,
     )
-    print(f'MANUAL_MODEL_EXPORT_COMPLETE {name}: {len(mesh.loop_triangles)} triangles -> {target}')
+    print(f'MANUAL_MODEL_EXPORT_COMPLETE {name}: {triangles} triangles -> {target}')
 
 
 for model_name in names:
