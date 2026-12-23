@@ -1,5 +1,16 @@
 # Ověření
 
+## Ringhoffer 2172: úchop, houpání vlečného vozu a zhasínání — 2026-12-24
+
+Ověřeno na macOS bez Unity a bez hry. **AssetBundle, prefab ani `release-inputs/` zatím nejsou přestavěné a nic z toho neběželo ve hře.** Novou DLL nelze použít se starým AssetBundle; plugin v tom případě skončí chybou o chybějící části modelu.
+
+- Blender 5.3.1: původní generátor vytvořil geometrii i atlasy shodné s uloženým modelem, proto byl model upraven přes něj. Souprava má dva meshe (2 502 + 1 490 = 3 992 trojúhelníků), atlasy beze změny a na přání o desetinu větší rozměry: 1,094 × 0,1148 × 0,2273 m. Zpětný import FBX potvrdil oba meshe, pět kotev a délku 1,094 m. `Export-Edited-Model.py --all --validate-only` prošel u všech pěti modelů.
+- Kontrola průniku vozů po 5° (sklon −10° až 85°, do stran až ±45°): dotýkají se jen hlavy spřáhel do 19 mm od čepu. V krajním rohu 85° a od 36° do strany se navíc lehce dotkne několik trojúhelníků u čela vozu.
+- `TrailerPendulum` samostatně při 20, 60 a 300 FPS, výsledky se mezi FPS téměř neliší: chůze 4,6 m/s vychýlí vůz nejvýš asi o 20° od svislice, otočka o 180° asi o 24°, sprint 9 m/s dosáhne meze 35°. Po zastavení se ustálí asi za 2 s; teleport ho nerozhoupe. Při pohledu nahoru o 30° a dolů o 45° visí svisle, při 60° se opře o mez kloubu a zůstane o 7° až 11° vychýlený.
+- Plugin se přeložil bez chyb a varování proti referenčním knihovnám hry v81 z NuGet, s náhradou za MMHOOK. Změny v `MoreScrapAssetBuilder.cs` prošly jen kontrolou syntaxe.
+- Úchop byl navržen a vykreslen v Blenderu na veřejné kopii rigu hráče s herní animací `HoldOneHandedItem`, v pohledu první i třetí osoby. Měřítko ruky v první osobě a poloha kamery jsou odhad.
+- Zbývá: sestavit AssetBundle v Unity, spustit test úchopu podle [návodu](spawn-testing.md), zkontrolovat zhasnutí v inventáři, položení na podlahu a druhého klienta. Reflektor teď při držení míří šikmo nahoru vpravo, ne rovně před hráče.
+
 ## Ringhoffer 2172 s vlečným vozem 1419 — 2026-12-23
 
 - Blender 5.2.1 na Windows ověřil všech pět modelů přes `Export-Edited-Model.py --all --validate-only`. Souprava pochází z novější verze Blenderu. Kontrola zdrojový soubor nepřepisovala.
