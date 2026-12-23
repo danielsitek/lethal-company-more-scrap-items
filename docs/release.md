@@ -1,18 +1,18 @@
-# Vydání nové verze
+# Releasing a new version
 
-Postup spouštěj v PowerShellu z kořene repozitáře. Nahraď `0.1.1` novým číslem verze; již vydanou verzi na Thunderstore nelze publikovat znovu. GitHub Actions potřebuje secret `TCLI_AUTH_TOKEN` s tokenem Service Account týmu `danielsitek`.
+Run these steps in PowerShell from the repository root. Replace `0.1.1` with the new version number; a version already released on Thunderstore cannot be published again. GitHub Actions needs the `TCLI_AUTH_TOKEN` secret containing a Service Account token for the `danielsitek` team.
 
-1. Dokonči změny a zkontroluj metadata v `packaging/manifest.json`, `thunderstore.toml` a hráčský popis v `packaging/README.md`. Pokud se změnily modely, textury nebo jiné Unity assety, v Unity zvol **Tools → More Scrap Items → Build models and scrap bundle**.
-2. Na Windows s nainstalovanou hrou a profilem r2modman připrav binárky a ZIP:
+1. Finish your changes and review the metadata in `packaging/manifest.json`, `thunderstore.toml`, and the player-facing description in `packaging/README.md`. If models, textures, or other Unity assets changed, choose **Tools → More Scrap Items → Build models and scrap bundle** in Unity.
+2. On Windows, with the game and an r2modman profile installed, prepare the binaries and the ZIP:
 
    ```powershell
    $Version = "0.1.1"
    ./scripts/Prepare-Release.ps1 -Version $Version
    ```
 
-   Skript nastaví verzi, sestaví plugin, zkopíruje DLL a AssetBundle do `release-inputs/` a zapíše kontrolní hashe. ZIP v `Builds/` lze před vydáním vyzkoušet jako lokální mod v r2modman.
+   The script sets the version, builds the plugin, copies the DLL and AssetBundle to `release-inputs/`, and records verification hashes. Before releasing, you can test the ZIP in `Builds/` as a local mod in r2modman.
 
-3. Zkontroluj změny, commitni zdroje **spolu s** `release-inputs/` a pushni commit na `main`. Teprve pak vytvoř a pushni tag na tomto commitu:
+3. Review the changes, commit the sources **together with** `release-inputs/`, and push the commit to `main`. Only then create the tag on that commit and push it:
 
    ```powershell
    git status --short
@@ -25,12 +25,12 @@ Postup spouštěj v PowerShellu z kořene repozitáře. Nahraď `0.1.1` novým �
    git push origin "v$Version"
    ```
 
-   Před commitem v seznamu staged souborů ověř, že neobsahuje místní herní knihovny, cache ani buildy.
+   Before committing, check that the list of staged files contains no local game libraries, caches, or builds.
 
-4. Na GitHubu v **Actions → Build and publish More Scrap Items** ověř úspěch všech kroků. Workflow zkontroluje shodu binárek se zdroji, vytvoří ZIP, GitHub Release a publikuje stejný ZIP na Thunderstore. Ověř také ZIP v GitHub Release a stránku verze na Thunderstore.
+4. On GitHub, open **Actions → Build and publish More Scrap Items** and confirm that every step succeeded. The workflow checks that the binaries match the sources, creates the ZIP and a GitHub Release, and publishes the same ZIP to Thunderstore. Also check the ZIP attached to the GitHub Release and the version page on Thunderstore.
 
-## Když publikace selže
+## If publishing fails
 
-- Pokud se změnily zdroje nebo Unity assety po přípravě, znovu sestav AssetBundle podle potřeby a spusť `Prepare-Release.ps1` před vytvořením tagu.
-- Pokud selže pouze publikační krok po vytvoření GitHub Release, oprav workflow na `main`. V Actions spusť **Build and publish More Scrap Items → Run workflow**, vyber `main` a do `release_tag` zadej existující tag (např. `v0.1.0`). Ruční běh načte zdroje z tagu a znovu použije existující GitHub Release i ZIP. Tag neposouvej.
-- Než běh zopakuješ, zkontroluj, zda se verze už na Thunderstore nepublikovala; stejnou verzi nelze nahrát dvakrát.
+- If the sources or Unity assets changed after preparation, rebuild the AssetBundle as needed and rerun `Prepare-Release.ps1` before creating the tag.
+- If only the publish step failed after the GitHub Release was created, fix the workflow on `main`. In Actions, run **Build and publish More Scrap Items → Run workflow**, select `main`, and enter the existing tag in `release_tag` (for example, `v0.1.0`). A manual run checks out the sources from the tag and reuses the existing GitHub Release and ZIP. Do not move the tag.
+- Before rerunning, check whether the version has already been published on Thunderstore; the same version cannot be uploaded twice.
