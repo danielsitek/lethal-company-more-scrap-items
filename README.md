@@ -63,7 +63,7 @@ Follow the [release checklist](docs/release.md) to prepare the binaries, test th
 The configuration file is `BepInEx/config/danielsitek.more-scrap-items.cfg`.
 
 - `[Spawn]`: item spawn weights; 0 disables an item.
-- `[Holding]`: position and rotation relative to the in-game grip.
+- `[Holding]`: position and rotation relative to the in-game grip; the Ringhoffer 2172 also has wrist rotation and finger curl.
 - `[Development] SpawnInShipForTesting`: spawns all four items once for the local host.
 - `[Development] RunHoldingTest`: automatically tests normal game pickup and drop methods; requires test spawning to be enabled.
 

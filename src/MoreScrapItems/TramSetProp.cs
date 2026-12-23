@@ -9,18 +9,25 @@ public sealed class TramSetProp : PhysicsProp
     private const float StraightenSpeed = 540f;     // degrees per second after letting go
     [SerializeField] private Transform coupler = null!;
     [SerializeField] private Light[] lights = null!;
+    [SerializeField] private HandGrip grip = null!;
     private readonly TrailerPendulum pendulum = new();
     private bool swinging;
     private bool wasPocketed;
 
-    public void Configure(Transform trailerCoupler, Light[] tramLights)
+    public bool LightsOn => lights[0].enabled;
+    public float TrailerBend => Quaternion.Angle(Quaternion.identity, coupler.localRotation);
+
+    public void Configure(Transform trailerCoupler, Light[] tramLights, HandGrip handGrip)
     {
         coupler = trailerCoupler;
         lights = tramLights;
+        grip = handGrip;
     }
 
     public override void LateUpdate()
     {
+        // The item follows an anchor inside the hand, so the hand has to be posed first.
+        grip.Refresh(this);
         base.LateUpdate();
         RefreshLights();
         SwingTrailer();
