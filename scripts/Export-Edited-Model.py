@@ -64,6 +64,8 @@ def check_and_export(name):
         mesh.calc_loop_triangles()
         if not mesh.loop_triangles or len(mesh.uv_layers) != 1 or len(mesh.materials) != 1:
             raise RuntimeError(f'{obj.name}: expected triangles, one UV map, and one material.')
+        if not obj.visible_get() or obj.hide_select:
+            raise RuntimeError(f'{obj.name}: the mesh must be visible and selectable for export.')
         if (obj.hide_render or any(abs(v) > 1e-6 for v in obj.location)
                 or any(abs(v) > 1e-6 for v in obj.rotation_euler)
                 or any(abs(v-1) > 1e-6 for v in obj.scale)):
@@ -104,6 +106,10 @@ def check_and_export(name):
         target_pos = anchors['LightHeadlightTarget'].matrix_world.translation
         if (target_pos - lamp).length < 1e-6:
             raise RuntimeError(f'{name}: the headlight and its target must be at different positions.')
+        pivot = anchors['TrailerPivot'].matrix_world.translation
+        for obj in meshes:
+            if not any((obj.matrix_world @ v.co - pivot).length <= .02 for v in obj.data.vertices):
+                raise RuntimeError(f'{name}: TrailerPivot must be within 2 cm of both coupler heads.')
 
     vertices = [obj.matrix_world @ vertex.co for obj in meshes for vertex in obj.data.vertices]
     low = Vector(min(v[i] for v in vertices) for i in range(3))
@@ -121,18 +127,16 @@ def check_and_export(name):
                 raise RuntimeError(f'{name}: expected size {EXPECTED_SIZE[name]} m, got {tuple(round(v, 4) for v in size)}; '
                                    'use --allow-bounds-change after reviewing the size.')
 
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in [*meshes, *anchors.values()]:
+        obj.select_set(True)
+        if (obj.name in parts or obj.name in TRAM_SET_ANCHORS) and obj not in bpy.context.selected_objects:
+            raise RuntimeError(f'{name}: could not select {obj.name} for export.')
     if args.validate_only:
         print(f'MANUAL_MODEL_VALID {name}: {triangles} triangles, dimensions={tuple(high-low)}')
         return
     if not target.parent.is_dir():
         raise RuntimeError(f'{name}: missing Unity Models directory {target.parent}')
-    bpy.ops.object.select_all(action='DESELECT')
-    for obj in meshes:
-        obj.select_set(True)
-    for anchor in anchors.values():
-        anchor.select_set(True)
-        if name == 'Ringhoffer2172' and anchor.name in TRAM_SET_ANCHORS and not anchor.select_get():
-            raise RuntimeError(f'{name}: could not select {anchor.name} for export.')
     bpy.context.view_layer.objects.active = meshes[0]
     bpy.ops.export_scene.fbx(
         filepath=str(target), use_selection=True, object_types={'MESH', 'EMPTY'},

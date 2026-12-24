@@ -56,9 +56,14 @@ public static class MoreScrapAssetBuilder
                 if (triangles == 0 || renderers.Length != (parts?.Length ?? 1) ||
                     renderers.Any(r => r.sharedMaterials.Length != 1 || r.sharedMaterial != renderers[0].sharedMaterial))
                     throw new Exception(prefab.name + ": expected nonempty meshes with one shared material and one renderer per part.");
-                if (parts != null && (parts.Except(renderers.Select(r => r.name)).Any() ||
-                    prefab.GetComponentsInChildren<Transform>(true).All(t => t.name != "TrailerPivot")))
-                    throw new Exception(prefab.name + ": expected the motor car, its trailer and the TrailerPivot anchor.");
+                if (parts != null)
+                {
+                    var pivot = prefab.GetComponentsInChildren<Transform>(true).SingleOrDefault(t => t.name == "TrailerPivot");
+                    if (parts.Except(renderers.Select(r => r.name)).Any() || pivot == null)
+                        throw new Exception(prefab.name + ": expected the motor car, its trailer and the TrailerPivot anchor.");
+                    if (renderers.Any(r => r.bounds.SqrDistance(pivot.position) > .02f * .02f))
+                        throw new Exception(prefab.name + ": TrailerPivot must be within 2 cm of both cars.");
+                }
                 if (meshes.Any(m => m.sharedMesh.uv.Length != m.sharedMesh.vertexCount))
                     throw new Exception(prefab.name + ": missing texture UVs.");
                 var texture = renderers[0].sharedMaterial.GetTexture("_BaseColorMap") as Texture2D;

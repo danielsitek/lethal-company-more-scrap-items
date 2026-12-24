@@ -16,7 +16,7 @@ For an edited mug, run from the project root:
 
 For the trams, use `--model Ringhoffer240` or `--model Ringhoffer2172`. The script accepts the ID of any `Art/<ID>.blend`, and `--all` exports every model in turn. The two frame models `MoonFrame` and `MoonFramePlaced` share an atlas. Use `--all --validate-only` to check the sources without writing any FBX.
 
-Before exporting, the script checks for a single mesh, a single UV map and material, that the packed and external textures match, and the known dimensions needed for the in-game grip. If you change the dimensions on purpose, first check the grip and collision, then use `--allow-bounds-change`. The script exports **FBX** only; it does not overwrite the `.blend`, the atlas, or the icon. Save changed PNGs and the icon separately; after exporting, build the Unity bundle and the installation ZIP.
+Keep one visible, selectable mesh per item, except for the two cars of the 2172 set. Each mesh needs one UV map and all parts must share one material. The exporter checks these requirements, the packed and external textures, and the dimensions needed for the in-game grip. If you change the dimensions on purpose, first check the grip and collision, then use `--allow-bounds-change`. The script writes only the **FBX**. Save changed PNGs and the icon separately. After exporting, build the Unity bundle and the installation ZIP.
 
 The second atlas `<ID>Emissive.png` (512 × 512, same UVs) is required for `Ringhoffer2172` and optional for other items. It must be packed and match the external file. The Unity builder connects it to the material automatically. The 2172 atlas lights the saloons, lamps, clerestory, route box, tail marker and headlight.
 
@@ -35,7 +35,7 @@ The model has 3,992 triangles. The truck mechanics are painted on the atlas to g
 - Dimensions come from published drawings of sister cars 2051 and 1404. That 1419 is the trailer in the July 2024 line 42 set is likely but not confirmed.
 - Paint, wood, canvas, iron, fleet numbers, and the crest are images generated with Gemini, stored in `Art/Source/Ringhoffer2172`. The script tints them and paints the lining, lettering, and layout itself, so it needs no network access.
 - The windows are real openings with a modeled interior. The material is single-sided, so every visible surface needs its own outward-facing polygon.
-- The cars are two rigid meshes, `Ringhoffer2172` and `Ringhoffer2172Trailer`, sharing one material and the origin of the whole set. Keep both names. No armature is needed: at runtime the plugin hangs the trailer on the `TrailerPivot` empty between the coupler heads.
+- The cars are two rigid meshes, `Ringhoffer2172` and `Ringhoffer2172Trailer`, sharing one material and the origin of the whole set. Keep both names. The plugin hangs the trailer on the `TrailerPivot` empty between the coupler heads. Keep it within 2 cm of a vertex on each head. No armature is needed.
 - `TrailerPendulum` moves the held trailer (gravity, damped inertia). `MaxSway` keeps it within 35° of the vertical; lower it or `Inertia` for a calmer trailer. The joint limits, −10° to 85° in pitch and ±45° sideways, keep the cars from intersecting; check them again after changing the car ends or the coupler.
 - `HandGrip` turns the wrist and fingers after the game's one-handed animation. In first person it also moves the right arm 12 cm up and 14 cm forward relative to the camera so the coupler stays in view. Keep this pose and the default `[Holding]` values in sync.
 - Keep five visible, selectable empties named `TrailerPivot`, `LightHeadlight`, `LightHeadlightTarget`, `LightMotorSaloon` and `LightTrailerSaloon`. The headlight and target must occupy different positions. The exporter includes them in the FBX, and `AddTramLights` in the Unity builder places HDRP lights there. The Blender lights are only a preview. Tune brightness and range in `AddTramLights`, and the glow in `AddEmission`.
@@ -95,7 +95,7 @@ The original models remain in `Art/Source`. To change the text label or the geom
 
 The exporter recreates `Art/QuotaMug.blend`, `Art/MoonFrame.blend`, `Art/MoonFramePlaced.blend`, the FBX files, atlases, and `Art/optimization-report.json`. It overwrites manual changes to these derived files. It generates textures by orthographically rendering the original label and picture without lights or shadows. They are not photographs of a lit model. The editable Blender models contain packed textures and paths relative to the repository.
 
-After changing a model's complexity, adjust the profile or the decimation ratio in the exporter and rebuild in Unity. The resulting counts and dimensions are in `Builds/MoreScrapItems/asset-validation.txt`; the builder also verifies the UV map, a single renderer, a single material, and a texture with mipmaps.
+After changing a model's complexity, adjust the profile or the decimation ratio in the exporter and rebuild in Unity. The resulting counts and dimensions are in `Builds/MoreScrapItems/asset-validation.txt`. The builder also verifies UVs, one renderer per part, one shared material, and a texture with mipmaps.
 
 ## New item
 
