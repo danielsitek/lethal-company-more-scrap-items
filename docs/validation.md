@@ -26,6 +26,13 @@
 
 Test ověřil názvy přes komponenty skeneru a přehrávání zvonku přes stav zdroje zvuku. Ruční zobrazení popisků a slyšitelnost zvonku zůstávají neověřené. Před vydáním je třeba znovu připravit `release-inputs/` podle [návodu](release.md).
 
+### Kontroly po revizi kódu
+
+- V nové verzi testu hostitel kontroluje požadovanou podobu, aktivní model i název skenu. Obě Mazačky prošly všemi čtyřmi stavy. Druhý klient připojený během držení běžné Mazačky u obou vozů zaznamenal zhasnutí všech tří světel a uvolnění úchopu při přepnutí slotu i jejich obnovení po návratu.
+- V oddělené testovací kopii pluginu bez volání `ForceLook` se při nulové šanci na vánoční variantu objevily dvě běžné Mazačky. Test správně ohlásil chybnou podobu i nesprávný název skenu druhého vozu.
+- Kontrola společného kolizního boxu prošla samostatným testem s daty obou prefabů a typy `Bounds` a `Vector3` z Unity 2022.3.9f1. Přijala původní boxy i posun o 1 mm. Odmítla posun o 3 cm oběma směry i zvětšení nebo zmenšení rozměru o 3 cm.
+- Editorový kód se po revizi přeložil přímo proti knihovnám projektu. Nové sestavení přes Unity zastavila zásada řízení aplikací Windows při načítání `Bee.TundraBackend.dll` (`0x800711C7`). Herní test použil novou DLL a dříve ověřený AssetBundle. Modely, textury a prefaby se při revizi nezměnily.
+
 ## Ringhoffer 2172: úchop, houpání vlečného vozu a zhasínání — 2026-12-24
 
 ### Windows a Lethal Company v81

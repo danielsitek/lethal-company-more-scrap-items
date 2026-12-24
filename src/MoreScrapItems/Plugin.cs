@@ -258,12 +258,13 @@ public sealed class Plugin : BaseUnityPlugin
         var playerController = GameNetworkManager.Instance?.localPlayerController;
         if (Unity.Netcode.NetworkManager.Singleton == null || !Unity.Netcode.NetworkManager.Singleton.IsHost || playerController == null) yield break;
         testSpawnDone = true;
-        var spawned = new List<PhysicsProp>();
+        var spawned = new List<(PhysicsProp prop, MazackaProp.Look requestedLook)>();
         var tests = new List<(Item item, MazackaProp.Look look)>();
         foreach (var item in registered)
         {
-            tests.Add((item, MazackaProp.Look.Normal));
-            if (item.saveItemVariable) tests.Add((item, MazackaProp.Look.Christmas));
+            bool mazacka = item.spawnPrefab.GetComponent<MazackaProp>() != null;
+            tests.Add((item, mazacka ? MazackaProp.Look.Normal : MazackaProp.Look.None));
+            if (mazacka) tests.Add((item, MazackaProp.Look.Christmas));
         }
         for (int index = 0; index < tests.Count; index++)
         {
@@ -275,26 +276,30 @@ public sealed class Plugin : BaseUnityPlugin
             (prop as MazackaProp)?.ForceLook(look);
             instance.GetComponent<Unity.Netcode.NetworkObject>().Spawn();
             prop.SetScrapValue((item.minValue + item.maxValue) / 2);
-            spawned.Add(prop);
+            spawned.Add((prop, look));
             Logger.LogInfo("TEST_SPAWN_COMPLETE " + TitleOf(prop));
         }
         yield return new WaitForFixedUpdate();
         var discoverable = UnityEngine.Object.FindObjectsByType<GrabbableObject>(FindObjectsSortMode.None);
-        foreach (var prop in spawned)
+        foreach (var (prop, requestedLook) in spawned)
         {
             if (!discoverable.Contains(prop))
                 Logger.LogError($"Ship save and late-join searches cannot find {TitleOf(prop)}.");
+            if (prop is MazackaProp tram && !MatchesLook(tram, requestedLook))
+                Logger.LogError($"Expected {requestedLook} Mazacka, got {tram.CurrentLook} with renderer {tram.mainObjectRenderer?.name}.");
+            var expectedTitle = requestedLook == MazackaProp.Look.Christmas
+                ? "Christmas " + prop.itemProperties.itemName : prop.itemProperties.itemName;
             var node = prop.GetComponentInChildren<ScanNodeProperties>();
-            if (node == null || node.headerText != TitleOf(prop) || node.scrapValue != prop.scrapValue
+            if (node == null || node.headerText != expectedTitle || node.scrapValue != prop.scrapValue
                 || !ScanRayHitsNode(node))
-                Logger.LogError($"Invalid or unreachable scan node for {prop.itemProperties.name}.");
+                Logger.LogError($"Invalid or unreachable scan node for {expectedTitle}.");
             else
                 Logger.LogInfo($"TEST_SCAN_NODE {node.headerText}: {node.subText}");
         }
         if (!testHolding!.Value) yield break;
         yield return new WaitForSeconds(6);
         var beginGrab = playerController.GetType().GetMethod("BeginGrabObject", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
-        foreach (var prop in spawned)
+        foreach (var (prop, requestedLook) in spawned)
         {
             if (!string.IsNullOrEmpty(holdingTestItem!.Value) && prop.itemProperties.name != holdingTestItem.Value) continue;
             // Exercise the actual raycast, network RPC, inventory and grab animation.
@@ -321,26 +326,10 @@ public sealed class Plugin : BaseUnityPlugin
                 prop.itemProperties.rotationOffset = pose.rotation.Value;
                 ApplyGripSettings();
                 yield return new WaitForSeconds(1);
-                if (second == 5) LogTramState(prop, "held");
+                if (second == 5) LogTramState(prop, "held", requestedLook);
             }
-            if (prop is LitTramProp && playerController.currentlyHeldObjectServer == prop)
-            {
-                // Use the game's inventory path so the test covers both PocketItem and EquipItem.
-                int slot = playerController.currentItemSlot;
-                int empty = Array.FindIndex(playerController.ItemSlots, item => item == null);
-                var switchSlot = playerController.GetType().GetMethod("SwitchToItemSlot",
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                if (empty >= 0 && switchSlot != null)
-                {
-                    switchSlot.Invoke(playerController, new object?[] { empty, null });
-                    yield return new WaitForSeconds(1);
-                    LogTramState(prop, "pocketed");
-                    switchSlot.Invoke(playerController, new object?[] { slot, null });
-                    yield return new WaitForSeconds(2);
-                    LogTramState(prop, "reequipped");
-                }
-                else Logger.LogWarning("Skipped tram inventory test: need an empty slot and SwitchToItemSlot.");
-            }
+            if (prop is LitTramProp tram && playerController.currentlyHeldObjectServer == prop)
+                yield return TestTramInventory(playerController, tram, requestedLook);
             if (playerController.currentlyHeldObjectServer != prop) yield break;
             playerController.DiscardHeldObject();
             yield return new WaitForSeconds(.7f);
@@ -349,7 +338,7 @@ public sealed class Plugin : BaseUnityPlugin
             yield return new WaitForSeconds(1.3f);
             Logger.LogInfo($"DROP_TEST {TitleOf(prop)}: released={!prop.isHeld && prop.parentObject == null}");
             LogFrameState(prop, "placed");
-            LogTramState(prop, "placed");
+            LogTramState(prop, "placed", requestedLook);
             if (IsTram(prop.itemProperties.name))
             {
                 var bounds = prop.mainObjectRenderer.bounds;
@@ -409,7 +398,56 @@ public sealed class Plugin : BaseUnityPlugin
         }
     }
 
-    private void LogTramState(PhysicsProp prop, string expected)
+    private IEnumerator TestTramInventory(GameNetcodeStuff.PlayerControllerB player, LitTramProp tram,
+        MazackaProp.Look requestedLook)
+    {
+        // Mirror ScrollMouse_performed: the local slot switch alone never reaches other players.
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var type = player.GetType();
+        var nextSlot = type.GetMethod("NextItemSlot", flags);
+        var switchSlot = type.GetMethod("SwitchToItemSlot", flags);
+        var syncSlot = type.GetMethod("SwitchItemSlotsServerRpc", flags);
+        if (nextSlot == null || switchSlot == null || syncSlot == null)
+        {
+            Logger.LogWarning("Skipped tram inventory test: missing slot switch methods.");
+            yield break;
+        }
+
+        int Adjacent(bool forward) => (int)nextSlot.Invoke(player, new object[] { forward });
+        void Scroll(int target, bool forward)
+        {
+            switchSlot.Invoke(player, new object?[] { target, null });
+            syncSlot.Invoke(player, new object[] { forward });
+        }
+
+        int slot = player.currentItemSlot;
+        int empty = Adjacent(true);
+        bool forward = player.ItemSlots[empty] == null;
+        if (!forward) empty = Adjacent(false);
+        if (player.ItemSlots[empty] != null)
+        {
+            Logger.LogWarning("Skipped tram inventory test: need an adjacent empty slot.");
+            yield break;
+        }
+
+        Scroll(empty, forward);
+        yield return new WaitForSeconds(1);
+        LogTramState(tram, "pocketed", requestedLook);
+        if (player.currentItemSlot != empty || player.ItemSlots[slot] != tram) yield break;
+        Scroll(slot, !forward);
+        yield return new WaitForSeconds(2);
+        LogTramState(tram, "reequipped", requestedLook);
+    }
+
+    private static bool MatchesLook(MazackaProp tram, MazackaProp.Look requested)
+    {
+        string model = requested == MazackaProp.Look.Christmas ? "MazackaChristmas" : "Mazacka";
+        var renderer = tram.mainObjectRenderer;
+        return tram.CurrentLook == requested && renderer != null && renderer.name == model &&
+            renderer.gameObject.activeInHierarchy;
+    }
+
+    private void LogTramState(PhysicsProp prop, string expected, MazackaProp.Look requestedLook)
     {
         if (prop is not LitTramProp tram) return;
         bool held = expected is "held" or "reequipped";
@@ -425,7 +463,11 @@ public sealed class Plugin : BaseUnityPlugin
             valid &= held ? bend > 1f : bend < .01f;
             details = $"; trailerBend={bend:F1}";
         }
-        if (tram is MazackaProp mazacka) details = $"; look={mazacka.CurrentLook}";
+        if (tram is MazackaProp mazacka)
+        {
+            valid &= MatchesLook(mazacka, requestedLook) && mazacka.mainObjectRenderer.enabled == !pocketed;
+            details = $"; look={mazacka.CurrentLook}; requested={requestedLook}";
+        }
         Logger.LogInfo($"TRAM_STATE {TitleOf(prop)} expected={expected}; valid={valid}; lit={lit}; visible={visible}; grip={tram.GripActive}{details}");
         if (!valid) Logger.LogError("Tram presentation did not match the grab state.");
     }

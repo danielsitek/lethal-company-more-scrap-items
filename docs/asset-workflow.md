@@ -54,7 +54,7 @@ The same two steps generate and export the lubricating tram. **Skip the first co
 
 - Add `--model Mazacka` or `--model MazackaChristmas` to the first command to regenerate one look, and `--skip-icon` for a quick preview.
 - Geometry is written in real meters (14 m body, bogies 6.4 m apart) and scaled by `SCALE`. The models have 2,460 and 3,396 triangles. After changing the size, update `EXPECTED_SIZE` in the exporter and `MazackaLength` in `MoreScrapAssetBuilder.cs`.
-- Both looks share the body and must keep the same outer dimensions, because the plugin uses the collider of the everyday model for both.
+- Keep both looks aligned to the same origin and outer dimensions. The plugin uses the everyday collider for both. The Unity builder rejects a difference over 2 mm at either the minimum or maximum corner of their local collider bounds.
 - The everyday look follows photos of car 5572 from 2021–2022. The Christmas look follows photos from December 2026; its right side and rear were not visible in them and are estimated. Sponsor logos are left out.
 - Paint, metal, bogies, the winter market frieze and the greeting are Gemini images stored in `Art/Source/Mazacka`. The script lays them out and paints stripes, numbers, signs and light strings itself.
 - Keep the empties `LightHeadlight`, `LightHeadlightTarget`, `LightSaloon` and `LightCargo`. The cargo light is a work lamp behind the cab on the everyday tram and the golden glow of the skyline on the Christmas one.

@@ -40,6 +40,7 @@ public static class MoreScrapAssetBuilder
             MakeModel("MoonFramePlaced", 1.4f, "MoonFrame");
             MakeModel("Ringhoffer240", 1.0f);
             foreach (var tram in LitTramLength) MakeModel(tram.Key, 1.0f, null, tram.Value);
+            ValidateMazackaColliders();
             var mugVariants = MakeMaterialVariants("QuotaMug");
             AssetDatabase.SaveAssets();
             var itemAssets = new[] {
@@ -121,6 +122,25 @@ public static class MoreScrapAssetBuilder
             Debug.LogException(e);
             if (Application.isBatchMode) throw;
         }
+    }
+
+    // Both looks use the everyday model's grab and scan boxes in game. A translated
+    // mesh can have exactly the right dimensions while missing those boxes.
+    static void ValidateMazackaColliders()
+    {
+        Bounds LocalBounds(string id)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Root}/Prefabs/{id}.prefab");
+            var box = prefab.GetComponent<BoxCollider>();
+            return new Bounds(box.center, box.size);
+        }
+
+        var normal = LocalBounds("Mazacka");
+        var christmas = LocalBounds("MazackaChristmas");
+        const float tolerance = .002f;
+        if (Vector3.Distance(normal.min, christmas.min) > tolerance ||
+            Vector3.Distance(normal.max, christmas.max) > tolerance)
+            throw new Exception($"Mazacka variants must share collider bounds within 2 mm. Normal: {normal}, Christmas: {christmas}.");
     }
 
     // expectedLength > 0 derives the import scale from the model's real length instead of a fixed factor.

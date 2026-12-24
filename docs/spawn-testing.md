@@ -12,7 +12,7 @@ Před spuštěním hry zapni také `RunHoldingTest = true`. Pro samotnou souprav
 
 Hra předmět zvedne, 45 sekund ho drží a poté odloží. Během držení se každou sekundu znovu načítá nastavení `[Holding]`. U soupravy zkontroluj, že ruka drží motorový vůz zespodu s palcem na bližším boku a vlečný vůz se houpe za spřáhlo. U Mazačky má ruka držet vůz zespodu mezi podvozky ([náhled](images/mazacka-grip.jpg)). Porovnej soupravu s náhledy z Blenderu: [pohled hráče](images/ringhoffer2172-grip-first-person.jpg) a [obě strany](images/ringhoffer2172-grip-both-sides.jpg). Úchop můžeš ladit za běhu klíči `Ringhoffer2172GripPosition`, `Ringhoffer2172GripRotation`, `Ringhoffer2172HandRotation` a `Ringhoffer2172FingerCurl` (palec, klouby, konečky prstů ve stupních). Starší klíče `Ringhoffer2172Position` a `Ringhoffer2172Rotation` se už nepoužívají. V logu hledej `TRAM_STATE` s `valid=True` při držení i po odložení, `HOLD_TEST` s `held=True`, `DROP_TEST` s `released=True`, přehrání zvonku v `TRAM_DROP_AUDIO` a nulovou mezeru nad podlahou v `TRAM_FLOOR`.
 
-U soupravy nech jeden slot volný. Po 45 sekundách na něj test přepne, za sekundu se vrátí a po dalších dvou sekundách soupravu odloží. Všechny čtyři řádky `TRAM_STATE` mají mít `valid=True`.
+U soupravy i Mazačky nech vedle aktivního slotu alespoň jeden volný slot. Po 45 sekundách na něj test přepne, za sekundu se vrátí a po dalších dvou sekundách tramvaj odloží. Přepnutí se přenáší i na ostatní hráče. Všechny čtyři řádky `TRAM_STATE` mají mít `valid=True`.
 
 | Stav | Rozsvícená světla (`lit`) | Viditelné vozy (`visible`) | Úchop (`grip`) | Vlečný vůz |
 | --- | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ U soupravy nech jeden slot volný. Po 45 sekundách na něj test přepne, za sek
 | `reequipped` | 3 | 2 | True | visí |
 | `placed` | 3 | 2 | False | narovnaný |
 
-Mazačka (`HoldingTestItem = Mazacka`) projde stejným testem v obou podobách. Má tři světla, ale jen jeden viditelný model, takže `visible` je 1, v kapse 0. Řádek uvádí i `look=Normal` nebo `look=Christmas`. Pozici ladí klíče `MazackaPosition` a `MazackaRotation`; natočení ruky a prstů má společné se soupravou 2172.
+Mazačka (`HoldingTestItem = Mazacka`) projde stejným testem v obou podobách. Má tři světla, ale jen jeden viditelný model, takže `visible` je 1, v kapse 0. Zkontroluj, že se skutečná podoba (`look`) shoduje s požadovanou (`requested`) nejprve pro `Normal` a pak pro `Christmas`. Pozici ladí klíče `MazackaPosition` a `MazackaRotation`. Natočení ruky a prstů má společné se soupravou 2172.
 
 `TRAM_FLOOR` měří výšku ve středu celé soupravy. Po testu ještě zvedni jiný předmět a zkontroluj, že ruka používá běžnou herní animaci.
 
