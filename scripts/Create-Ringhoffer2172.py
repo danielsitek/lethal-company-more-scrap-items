@@ -9,6 +9,7 @@ the constants below can be checked against published dimensions of the two car f
   motor car  body 9.92 x 2.13 m, wheelbase 3.10 m, clerestory top 3.28 m
   trailer    body 10.41 x 2.13 m, wheelbase 3.65 m, roof 2.92 m
 Both cars are symmetrical under a half turn, so each half is built once and repeated.
+The two cars are separate meshes; the TrailerPivot empty marks the coupler the trailer swings on.
 Empties named Light* mark where the Unity builder places the headlight and saloon lights.
 Paint, wood, canvas, iron, fleet numbers and the crest come from generated images in
 Art/Source/Ringhoffer2172; layout, lining and lettering are painted here.
@@ -34,7 +35,7 @@ models = root / 'Assets/MoreScrapItems/Models'
 textures = root / 'Assets/MoreScrapItems/Textures'
 
 ID = 'Ringhoffer2172'
-LENGTH = .994         # finished length over couplers in metres
+LENGTH = 1.094        # finished length over couplers in metres
 SIZE, SS = 512, 4     # atlas size and supersampling factor
 MAX_TRIANGLES = 4000
 
@@ -965,27 +966,38 @@ drop = min(v[2] for v in verts[:first]) - min(v[2] for v in verts[first:])
 verts[first:] = [(x, y, z + drop) for x, y, z in verts[first:]]
 
 # --------------------------------------------------------------------------------------------
-mesh = bpy.data.meshes.new(ID)
-mesh.from_pydata(verts, [], faces)
-layer = mesh.uv_layers.new(name='UVMap')
-layer.data.foreach_set('uv', [c for uvs in face_uvs for pair in uvs for c in pair])
-bm = bmesh.new()
-bm.from_mesh(mesh)
-bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0005)
-bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
-bm.to_mesh(mesh)
-bm.free()
-mesh.validate()
-co = np.empty(len(mesh.vertices) * 3, np.float32)
-mesh.vertices.foreach_get('co', co)
-co = co.reshape(-1, 3)
+co = np.array(verts, np.float32)
 low, high = co.min(axis=0), co.max(axis=0)
 scale = LENGTH / (high[0] - low[0])
 shift = np.array([(low[0] + high[0]) / 2, 0, low[2]])      # centred, wheels on z = 0 like Ringhoffer240
-mesh.vertices.foreach_set('co', ((co - shift) * scale).ravel())
-mesh.shade_smooth()
-mesh.set_sharp_from_angle(angle=math.radians(33))
-mesh.update()
+
+
+def car_mesh(name, keep):
+    """One rigid mesh per car, both in the coordinates of the whole set so they line up when straight."""
+    chosen = [(f, uvs) for f, uvs in zip(faces, face_uvs) if keep(f[0])]
+    start = chosen[0][0][0]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts[start:chosen[-1][0][-1] + 1], [], [[i - start for i in f] for f, _ in chosen])
+    layer = mesh.uv_layers.new(name='UVMap')
+    layer.data.foreach_set('uv', [c for _, uvs in chosen for pair in uvs for c in pair])
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0005)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.validate()
+    points = np.empty(len(mesh.vertices) * 3, np.float32)
+    mesh.vertices.foreach_get('co', points)
+    mesh.vertices.foreach_set('co', ((points.reshape(-1, 3) - shift) * scale).ravel())
+    mesh.shade_smooth()
+    mesh.set_sharp_from_angle(angle=math.radians(33))
+    mesh.update()
+    return mesh
+
+
+# The plugin swings the trailer around the coupler, so each car is its own object.
+meshes = [car_mesh(ID, lambda i: i < first), car_mesh(f'{ID}Trailer', lambda i: i >= first)]
 
 mat = bpy.data.materials.new(f'{ID}Atlas')
 mat.use_nodes = True
@@ -999,17 +1011,18 @@ for image, socket, y in ((atlas, 'Base Color', 200), (emissive, 'Emission Color'
     links.new(node.outputs['Color'], bsdf.inputs[socket])
 bsdf.inputs['Emission Strength'].default_value = 1.5
 bsdf.inputs['Roughness'].default_value = .45
-mesh.materials.append(mat)
-tram = bpy.data.objects.new(ID, mesh)
-bpy.context.scene.collection.objects.link(tram)
+for mesh in meshes:
+    mesh.materials.append(mat)
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new(mesh.name, mesh))
 
-# Light anchors. They travel in the FBX as empties; the Unity builder puts real HDRP lights on them, and
-# the Blender lights placed here are only a preview. The headlight shines from its anchor to the target.
+# Anchors, exported in the FBX as empties. TrailerPivot is the joint between the coupler heads. The Unity
+# builder puts real HDRP lights on the Light* ones; the Blender lights placed here are only a preview. The headlight shines from its anchor to the target.
 def to_model(x, y, z):
     return Vector((np.array((x, y, z)) - shift) * scale)
 
 
 for name, spot, energy in (('LightHeadlight', (5.16, 0, 1.13), .35), ('LightHeadlightTarget', (7.16, 0, .85), 0),
+                           ('TrailerPivot', (-5.34, 0, .56), 0),
                            ('LightMotorSaloon', (0, 0, 2.15), .035), ('LightTrailerSaloon', (place['dx'], 0, 1.95), .035)):
     anchor = bpy.data.objects.new(name, None)
     anchor.empty_display_size = .02
@@ -1025,10 +1038,11 @@ for name, spot, energy in (('LightHeadlight', (5.16, 0, 1.13), .35), ('LightHead
             preview.rotation_euler = (to_model(7.16, 0, .85) - anchor.location).to_track_quat('-Z', 'Y').to_euler()
         bpy.context.scene.collection.objects.link(preview)
 
-mesh.calc_loop_triangles()
-triangle_count = len(mesh.loop_triangles)
-dims = tuple(round(v, 4) for v in tram.dimensions)
-assert len(mesh.uv_layers) == 1 and len(mesh.materials) == 1
+for mesh in meshes:
+    mesh.calc_loop_triangles()
+    assert len(mesh.uv_layers) == 1 and len(mesh.materials) == 1
+triangle_count = sum(len(mesh.loop_triangles) for mesh in meshes)
+dims = tuple(round(float(v), 4) for v in (high - low) * scale)
 assert triangle_count < MAX_TRIANGLES, triangle_count
 bpy.ops.wm.save_as_mainfile(filepath=str(art / f'{ID}.blend'))
 

@@ -24,6 +24,8 @@ public sealed class Plugin : BaseUnityPlugin
     private ConfigEntry<bool>? testHolding;
     private ConfigEntry<string>? holdingTestItem;
     private readonly Dictionary<string, (ConfigEntry<Vector3> position, ConfigEntry<Vector3> rotation)> poses = new();
+    private ConfigEntry<Vector3>? handRotation;
+    private ConfigEntry<Vector3>? fingerCurl;
     private bool testSpawnDone;
 
     private void Awake()
@@ -39,6 +41,9 @@ public sealed class Plugin : BaseUnityPlugin
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
         var tramSetRarity = Config.Bind("Spawn", "Ringhoffer2172Rarity", 12,
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
+        handRotation = Config.Bind("Holding", "Ringhoffer2172HandRotation", HandGrip.DefaultHandRotation, "Wrist rotation added to the game's one-handed pose, in degrees.");
+        fingerCurl = Config.Bind("Holding", "Ringhoffer2172FingerCurl", Vector3.zero, "Extra finger curl in degrees: thumb, knuckles, fingertips. Positive closes the hand.");
+        ApplyGripSettings();
         var bundlePath = Path.Combine(Path.GetDirectoryName(Info.Location)!, "morescrapassets");
         assets = AssetBundle.LoadFromFile(bundlePath);
         if (assets == null) throw new InvalidOperationException("Cannot load More Scrap Items asset bundle: " + bundlePath);
@@ -48,6 +53,12 @@ public sealed class Plugin : BaseUnityPlugin
         Register("Ringhoffer2172", "Ringhoffer 2172 tram", 71004, 110, 220, 1.08f, tramSetRarity.Value);
         Logger.LogInfo($"More Scrap Items {Version}: Quota mug, Sírius frame, Ringhoffer 240 tram and Ringhoffer 2172 tram registered.");
         if (testSpawn.Value) On.StartOfRound.Start += StartRoundForTesting;
+    }
+
+    private void ApplyGripSettings()
+    {
+        HandGrip.HandRotation = handRotation!.Value;
+        HandGrip.FingerCurl = fingerCurl!.Value;
     }
 
     private void Register(string id, string title, int itemId, int min, int max, float weight, int rarity)
@@ -83,14 +94,16 @@ public sealed class Plugin : BaseUnityPlugin
         item.positionOffset = id switch {
             "QuotaMug" => new Vector3(.015f,.22f,-.02f),
             "Ringhoffer240" => new Vector3(-.05f,.20f,-.10f),
-            "Ringhoffer2172" => new Vector3(.01f,.43f,-.05f),
+            "Ringhoffer2172" => new Vector3(-.278f,.052f,.034f),
             _ => new Vector3(.18f,.24f,0)
         };
         // The game's hand anchor has a quarter-turn roll: compensate so each model stays upright.
-        // Face the motor car away from the player so its headlight illuminates the path.
-        item.rotationOffset = id == "Ringhoffer2172" ? new Vector3(0,0,270) : new Vector3(0,180,90);
-        var position = Config.Bind("Holding", id + "Position", item.positionOffset, "Position relative to the game's hand anchor, in metres.");
-        var rotation = Config.Bind("Holding", id + "Rotation", item.rotationOffset, "Rotation relative to the game's hand anchor, in degrees.");
+        // The 2172 is cradled in a turned hand (HandGrip), nose up, so that its trailer hangs clear of the arm.
+        item.rotationOffset = id == "Ringhoffer2172" ? new Vector3(51.2f,-178.1f,-.4f) : new Vector3(0,180,90);
+        // The 2172 uses its own keys: values saved for the earlier level grip do not fit the turned hand.
+        var pose = id == "Ringhoffer2172" ? id + "Grip" : id;
+        var position = Config.Bind("Holding", pose + "Position", item.positionOffset, "Position relative to the game's hand anchor, in metres.");
+        var rotation = Config.Bind("Holding", pose + "Rotation", item.rotationOffset, "Rotation relative to the game's hand anchor, in degrees.");
         poses[id] = (position, rotation);
         item.positionOffset = position.Value; item.rotationOffset = rotation.Value;
         item.itemIcon = assets.LoadAsset<Sprite>($"Assets/MoreScrapItems/Models/{id}Icon.png");
@@ -104,9 +117,11 @@ public sealed class Plugin : BaseUnityPlugin
             item.verticalOffset = collider.size.y / 2 - collider.center.y - .04f;
         }
         item.spawnPrefab = prefab;
-        var prop = prefab.AddComponent<PhysicsProp>();
+        var prop = id == "Ringhoffer2172" ? prefab.AddComponent<TramSetProp>() : prefab.AddComponent<PhysicsProp>();
+        // Multi-part models name the main mesh after the item.
+        var mainRenderer = renderers.FirstOrDefault(renderer => renderer.name == id) ?? renderers[0];
         prop.itemProperties = item; prop.grabbable = true; prop.grabbableToEnemies = true;
-        prop.propBody = body; prop.propColliders = new Collider[] { collider }; prop.mainObjectRenderer = renderers[0];
+        prop.propBody = body; prop.propColliders = new Collider[] { collider }; prop.mainObjectRenderer = mainRenderer;
         var scanner = new GameObject("ScanNode"); scanner.transform.SetParent(prefab.transform, false);
         scanner.layer = LayerMask.NameToLayer("ScanNode"); scanner.transform.localPosition = collider.center;
         // The HUD looks up ScanNodeProperties on RaycastHit.transform, which follows the attached body.
@@ -118,6 +133,8 @@ public sealed class Plugin : BaseUnityPlugin
         scan.maxRange = 13; scan.minRange = 1; scan.requiresLineOfSight = true;
         if (id == "QuotaMug")
             prefab.AddComponent<MaterialVariant>().Configure(prop, renderers[0], LoadMaterialVariants(id));
+        if (prop is TramSetProp tram)
+            tram.Configure(MakeCoupler(visual), visual.GetComponentsInChildren<Light>(true), prefab.AddComponent<HandGrip>());
         if (id == "MoonFrame")
         {
             var placed = assets.LoadAsset<GameObject>("Assets/MoreScrapItems/Prefabs/MoonFramePlaced.prefab");
@@ -132,6 +149,20 @@ public sealed class Plugin : BaseUnityPlugin
         Items.RegisterScrap(item, rarity, Levels.LevelTypes.All);
         registered.Add(item);
         Logger.LogInfo($"Registered {item.itemName}; value {item.minValue}-{item.maxValue}; rarity {rarity}.");
+    }
+
+    // Hangs the trailer and its saloon light on a joint between the coupler heads.
+    private static Transform MakeCoupler(GameObject visual)
+    {
+        var parts = visual.GetComponentsInChildren<Transform>(true);
+        Transform Part(string name) => parts.FirstOrDefault(part => part.name == name)
+            ?? throw new InvalidOperationException($"Missing tram part {name}; update DLL and asset bundle together.");
+        var coupler = new GameObject("TrailerCoupler").transform;
+        coupler.SetParent(visual.transform, false);
+        coupler.position = Part("TrailerPivot").position;
+        Part("Ringhoffer2172Trailer").SetParent(coupler, true);
+        Part("TrailerSaloonLight").SetParent(coupler, true);
+        return coupler;
     }
 
     // The asset builder bundles one material per Textures/<id>Variant<n>BaseColor.png.
@@ -210,8 +241,29 @@ public sealed class Plugin : BaseUnityPlugin
                 var pose = poses[prop.itemProperties.name];
                 prop.itemProperties.positionOffset = pose.position.Value;
                 prop.itemProperties.rotationOffset = pose.rotation.Value;
+                ApplyGripSettings();
                 yield return new WaitForSeconds(1);
+                if (second == 5) LogTramState(prop, "held");
             }
+            if (prop is TramSetProp && playerController.currentlyHeldObjectServer == prop)
+            {
+                // Use the game's inventory path so the test covers both PocketItem and EquipItem.
+                int slot = playerController.currentItemSlot;
+                int empty = Array.FindIndex(playerController.ItemSlots, item => item == null);
+                var switchSlot = playerController.GetType().GetMethod("SwitchToItemSlot",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (empty >= 0 && switchSlot != null)
+                {
+                    switchSlot.Invoke(playerController, new object?[] { empty, null });
+                    yield return new WaitForSeconds(1);
+                    LogTramState(prop, "pocketed");
+                    switchSlot.Invoke(playerController, new object?[] { slot, null });
+                    yield return new WaitForSeconds(2);
+                    LogTramState(prop, "reequipped");
+                }
+                else Logger.LogWarning("Skipped tram inventory test: need an empty slot and SwitchToItemSlot.");
+            }
+            if (playerController.currentlyHeldObjectServer != prop) yield break;
             playerController.DiscardHeldObject();
             yield return new WaitForSeconds(.7f);
             if (prop.itemProperties.name is "Ringhoffer240" or "Ringhoffer2172")
@@ -219,9 +271,13 @@ public sealed class Plugin : BaseUnityPlugin
             yield return new WaitForSeconds(1.3f);
             Logger.LogInfo($"DROP_TEST {prop.itemProperties.itemName}: released={!prop.isHeld && prop.parentObject == null}");
             LogFrameState(prop, "placed");
+            LogTramState(prop, "placed");
             if (prop.itemProperties.name is "Ringhoffer240" or "Ringhoffer2172")
             {
                 var bounds = prop.mainObjectRenderer.bounds;
+                // The game places the whole set at the drop point, between the two cars.
+                foreach (var renderer in prop.GetComponentsInChildren<MeshRenderer>())
+                    bounds.Encapsulate(renderer.bounds);
                 if (Physics.Raycast(bounds.center + Vector3.up * .5f, Vector3.down, out var floor, 2,
                     LayerMask.GetMask("Room", "Colliders"), QueryTriggerInteraction.Ignore))
                     Logger.LogInfo($"TRAM_FLOOR gap={bounds.min.y - floor.point.y:F4}; bounds={bounds.size}");
@@ -271,6 +327,23 @@ public sealed class Plugin : BaseUnityPlugin
                 LayerMask.GetMask("Room", "Colliders"), QueryTriggerInteraction.Ignore))
                 Logger.LogInfo($"FRAME_FLOOR gap={bounds.min.y - hit.point.y:F4}; rendererCount={prop.GetComponentsInChildren<MeshRenderer>().Length}");
         }
+    }
+
+    private void LogTramState(PhysicsProp prop, string expected)
+    {
+        if (prop is not TramSetProp tram) return;
+        bool held = expected is "held" or "reequipped";
+        bool pocketed = expected == "pocketed";
+        int lit = tram.GetComponentsInChildren<Light>(true).Count(lamp => lamp.isActiveAndEnabled);
+        var cars = tram.GetComponentsInChildren<MeshRenderer>(true);
+        int visible = cars.Count(car => car.enabled && car.gameObject.activeInHierarchy);
+        bool grip = tram.GetComponent<HandGrip>().Active;
+        float bend = tram.TrailerBend;
+        bool valid = cars.Length == 2 && visible == (pocketed ? 0 : 2) &&
+            tram.isPocketed == pocketed && lit == (pocketed ? 0 : 3) && grip == held &&
+            (held ? bend > 1f : bend < .01f);
+        Logger.LogInfo($"TRAM_STATE expected={expected}; valid={valid}; lit={lit}; visible={visible}; grip={grip}; trailerBend={bend:F1}");
+        if (!valid) Logger.LogError("Tram set presentation did not match the grab state.");
     }
 
     private static AudioClip MakeSound(string name, float frequency)

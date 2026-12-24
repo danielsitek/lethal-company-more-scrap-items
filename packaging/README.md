@@ -1,6 +1,6 @@
 # More Scrap Items 0.1.0
 
-More Scrap Items adds four original scrap finds to **Lethal Company**: a QUOTA mug, a framed portrait of Sírius the dog, a small Ringhoffer 240 tram model, and a Ringhoffer 2172 tram with a trailer and working lights. Pick them up, scan them, and bring them back to meet the quota. The picture frame stands at an angle when placed on the floor, with its support leg extended; it folds flat while held. The trams ring when dropped. Every mug carries one of six "ai slop" prints, so a haul of mugs can look all different.
+More Scrap Items adds four original scrap finds to **Lethal Company**: a QUOTA mug, a framed portrait of Sírius the dog, a small Ringhoffer 240 tram model, and a Ringhoffer 2172 tram with a trailer and working lights. Pick them up, scan them, and bring them back to meet the quota. The picture frame stands at an angle when placed on the floor, with its support leg extended; it folds flat while held. The trams ring when dropped. The 2172 is held by its motor car while the trailer swings from the coupler, and its lights go out in your inventory. Every mug carries one of six "ai slop" prints, so a haul of mugs can look all different.
 
 ## Items
 
@@ -25,5 +25,7 @@ After the first launch, edit `BepInEx/config/danielsitek.more-scrap-items.cfg` i
 
 - `[Spawn]` — `QuotaMugRarity`, `MoonFrameRarity`, `Ringhoffer240Rarity`, and `Ringhoffer2172Rarity` set each item's relative spawn weight. Set a value to `0` to disable that item.
 - `[Holding]` — adjust each item's position and rotation in the player's hand. The default poses are ready to use.
+
+For the new Ringhoffer 2172 grip, use `Ringhoffer2172GripPosition` and `Ringhoffer2172GripRotation`. The old `Ringhoffer2172Position` and `Ringhoffer2172Rotation` entries are ignored.
 
 The `[Development]` options are for local testing and should stay disabled during normal play.

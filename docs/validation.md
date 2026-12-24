@@ -1,5 +1,33 @@
 # Ověření
 
+## Ringhoffer 2172: úchop, houpání vlečného vozu a zhasínání — 2026-12-24
+
+### Windows a Lethal Company v81
+
+- Unity 2022.3.9f1 s vypnutou kompilací Burst sestavilo prefab i AssetBundle. Kontrola potvrdila 3 992 trojúhelníků, dva renderery, jeden materiál, tři světla a rozměry 1,0940 × 0,2273 × 0,1148 m.
+- Plugin Release se sestavil bez chyb a varování. `Validate-Release.py` ověřil ZIP 0.1.0. Ve vývojovém profilu `MoreScrapItems-Dev` jsou DLL i AssetBundle z tohoto ZIPu. Nová DLL vyžaduje oba vozy v novém balíčku. Před vydáním je třeba znovu připravit `release-inputs/` podle [návodu](release.md).
+- V místní hře se vytvořily všechny čtyři předměty. `TEST_SCAN_NODE` potvrdil názvy a hodnoty 80, 135, 165 a 165. Soupravu se podařilo zvednout na první pokus bez varování o neznámé kostře ruky.
+- Při původním úchopu byl celý vlečný vůz mimo záběr. Po posunu pravé paže v první osobě o 12 cm nahoru a 14 cm dopředu je vidět motorový vůz, spřáhlo a horní část vlečného vozu. Ruka podpírá vůz zespodu, reflektor míří šikmo nahoru doprava. Při otočení a změně sklonu pohledu se vlečný vůz rozhoupal a zůstal připojený.
+- [Test úchopu](spawn-testing.md) potvrdil `valid=True` ve všech čtyřech stavech. Při přepnutí na prázdný slot zhasla všechna tři světla a úchop se uvolnil. Po návratu se světla i úchop obnovily. Po odložení světla zůstala rozsvícená, úchop se uvolnil a souprava se narovnala. Uprostřed celé soupravy naměřil test mezeru nad podlahou 0,0000 m. Log potvrdil spuštění zvonku.
+- Po testu byla obnovena původní konfigurace s vypnutými testy. Kontrolní součty všech tří uložených pozic i obecných dat hry se shodují se zálohou.
+
+Ve hře zbývá ověřit delší chůzi a sprint, úchop jiného předmětu po odložení, žebřík, terminál a pohled druhého hráče. Slyšitelnost zvonku a zobrazení popisku soupravy při ručním skenu se v tomto testu nepodařilo potvrdit.
+
+### Kontroly po revizi kódu
+
+- Blender 5.2.1 původně při skrytí vleku klávesou H vyexportoval pouze motorový vůz, přestože hlásil 3 992 trojúhelníků. Po opravě odmítla validace i export skrytý vlek a čep posunutý o 5 m. V obou případech zůstal kontrolní součet cílového FBX beze změny. U platné kopie zpětný import potvrdil oba vozy a čep. Kontrolou `--all --validate-only` prošlo všech pět modelů.
+- Unity 2022.3.9f1 znovu sestavilo prefab a AssetBundle s kontrolou vzdálenosti čepu od obou vozů. Obsah balíčku modelů zůstal shodný. Plugin Release prošel bez chyb a varování, instalační ZIP prošel kontrolou `Validate-Release.py`.
+- V kódu hry v81 metoda `SyncAlreadyHeldObjectsClientRpc` při připojení předá kotvu ruky, ale nevyplní `playerHeldBy`. Izolovaný test v .NET s náhradami herních objektů ověřil dohledání držitele podle kotvy a návrat paže do původní polohy při 20 přímých přepnutích mezi dvěma soupravami bez zásahu animátoru.
+- Herní výsledky výše pocházejí z verze před revizí. Pozdní připojení druhého klienta, přímé přepínání dvou souprav a nová kontrola počtu viditelných vozů v `TRAM_STATE` zatím nebyly ověřeny přímo ve hře.
+
+### Předchozí kontroly na macOS
+
+- Blender 5.3.1: původní generátor vytvořil geometrii i atlasy shodné s uloženým modelem, proto byl model upraven přes něj. Souprava má dva meshe (2 502 + 1 490 = 3 992 trojúhelníků), atlasy beze změny a na přání o desetinu větší rozměry: 1,094 × 0,1148 × 0,2273 m. Zpětný import FBX potvrdil oba meshe, pět kotev a délku 1,094 m. `Export-Edited-Model.py --all --validate-only` prošel u všech pěti modelů.
+- Kontrola průniku vozů po 5° (sklon −10° až 85°, do stran až ±45°): dotýkají se jen hlavy spřáhel do 19 mm od čepu. V krajním rohu 85° a od 36° do strany se navíc lehce dotkne několik trojúhelníků u čela vozu.
+- `TrailerPendulum` samostatně při 20, 60 a 300 FPS, výsledky se mezi FPS téměř neliší: chůze 4,6 m/s vychýlí vůz nejvýš asi o 20° od svislice, otočka o 180° asi o 24°, sprint 9 m/s dosáhne meze 35°. Po zastavení se ustálí asi za 2 s; teleport ho nerozhoupe. Při pohledu nahoru o 30° a dolů o 45° visí svisle, při 60° se opře o mez kloubu a zůstane o 7° až 11° vychýlený.
+- Plugin se přeložil bez chyb a varování proti referenčním knihovnám hry v81 z NuGet, s náhradou za MMHOOK. Změny v `MoreScrapAssetBuilder.cs` prošly jen kontrolou syntaxe.
+- Úchop byl navržen a vykreslen v Blenderu na veřejné kopii rigu hráče s herní animací `HoldOneHandedItem`, v pohledu první i třetí osoby. Měřítko ruky v první osobě a poloha kamery jsou odhad.
+
 ## Ringhoffer 2172 s vlečným vozem 1419 — 2026-12-23
 
 - Blender 5.2.1 na Windows ověřil všech pět modelů přes `Export-Edited-Model.py --all --validate-only`. Souprava pochází z novější verze Blenderu. Kontrola zdrojový soubor nepřepisovala.

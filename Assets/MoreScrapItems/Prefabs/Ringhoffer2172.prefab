@@ -27,7 +27,7 @@ Transform:
   m_GameObject: {fileID: 2513159539798823613}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.2557465, y: 0.09632302, z: 0}
+  m_LocalPosition: {x: -0.28147554, y: 0.10601345, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -243,8 +243,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2726269426972134790}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.049138173, y: -0.70539737, z: 0.049138173, w: 0.70539737}
-  m_LocalPosition: {x: -0.48585147, y: 0.050837148, z: 0}
+  m_LocalRotation: {x: 0.049138196, y: -0.70539737, z: 0.049138196, w: 0.70539737}
+  m_LocalPosition: {x: -0.5347299, y: 0.055951547, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -461,7 +461,7 @@ Transform:
   m_GameObject: {fileID: 3472330593452866621}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.23813193, y: 0.08740422, z: 0}
+  m_LocalPosition: {x: 0.26208884, y: 0.0961974, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -706,8 +706,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.994, y: 0.20650513, z: 0.10434995}
-  m_Center: {x: 0, y: 0.10325256, z: -0.000000012308665}
+  m_Size: {x: 1.0939999, y: 0.22728029, z: 0.11484793}
+  m_Center: {x: -0.000000059604645, y: 0.11364014, z: -0.000000014901161}
 --- !u!1001 &8249940126726450603
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -756,6 +756,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -3574339795424978368, guid: 303828c86d83429784fd0bd4c73e45a2, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 3a4795c38f5ae124da29c61f952dea34, type: 2}
     - target: {fileID: 919132149155446097, guid: 303828c86d83429784fd0bd4c73e45a2, type: 3}
       propertyPath: m_Name
       value: TramSet
