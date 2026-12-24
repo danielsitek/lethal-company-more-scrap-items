@@ -1,5 +1,19 @@
 # Ověření
 
+## Mazačka 5572, běžná a vánoční — 2026-12-24
+
+### Ověřeno na macOS
+
+- Blender 5.3.1: `Create-Mazacka.py` vytvořil oba modely (2 460 a 3 396 trojúhelníků, 0,6242 × 0,1203 × 0,2019 m), atlasy 512 × 512 a ikony. Vzhled byl porovnán s dostupnými fotografiemi; pravý bok a zadní část vánoční podoby jsou odhad. `Export-Edited-Model.py --all --validate-only` prošel u všech sedmi modelů. Zpětný import obou FBX potvrdil počty trojúhelníků, rozměry a čtyři kotvy světel.
+- Úchop byl vykreslen v Blenderu na stejném rigu a ve stejné póze ruky jako u soupravy 2172 ([náhled](images/mazacka-grip.jpg)). Spodek vozu mezi podvozky je v místě dlaně o 0,8 mm níž než u 2172 a offset to vyrovnává. Měřítko ruky v první osobě a poloha kamery jsou odhad.
+- Plugin Release se sestavil bez chyb a varování proti referenčním knihovnám hry v81 z NuGet, s náhradou za MMHOOK. Izolovaný test potvrdil výběr měsíců přes přelom roku a při 200 000 losech podíl 95,1 % v prosinci a 5,0 % v červenci.
+- `MoreScrapAssetBuilder.cs` prošel kontrolou syntaxe a typů Unity a HDRP; volání UnityEditoru se tu ověřit nedají.
+
+### Zbývá na Windows
+
+- Sestavit v Unity prefaby, materiály a AssetBundle, uložit nové soubory `.meta` a znovu připravit `release-inputs/`. Do té doby nová DLL s dosavadním balíčkem modelů skončí při startu chybou o chybějícím modelu.
+- Ve hře projít [test úchopu a podoby](spawn-testing.md): světla, úchop, zvonek, sken, ikonu v inventáři, druhého a později připojeného hráče a uložení hry. Nic z toho zatím ve hře neběželo.
+
 ## Ringhoffer 2172: úchop, houpání vlečného vozu a zhasínání — 2026-12-24
 
 ### Windows a Lethal Company v81

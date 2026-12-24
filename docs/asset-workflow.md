@@ -3,7 +3,7 @@
 ## Editing an existing model
 
 1. Open the matching `.blend` in `Art/`. It contains the optimized mesh, the UV map, and the packed texture atlas. Keep the model's origin, scale, and axes.
-2. The main atlases in `Assets/MoreScrapItems/Textures` are `QuotaMugBaseColor.png`, `MoonFrameBaseColor.png`, `Ringhoffer240BaseColor.png`, `Ringhoffer2172BaseColor.png` and `Ringhoffer2172Emissive.png`. Keep the UV mapping when editing an atlas. Save the change both to the external PNG and to the texture packed in the `.blend`.
+2. The main atlases in `Assets/MoreScrapItems/Textures` are `QuotaMugBaseColor.png`, `MoonFrameBaseColor.png`, `Ringhoffer240BaseColor.png`, `Ringhoffer2172BaseColor.png` and `Ringhoffer2172Emissive.png`, plus `BaseColor` and `Emissive` for both `Mazacka` and `MazackaChristmas`. Keep the UV mapping when editing an atlas. Save the change both to the external PNG and to the texture packed in the `.blend`.
 3. After manually changing a saved `.blend`, run the export command below. It keeps the edited mesh and overwrites the matching FBX in `Assets/MoreScrapItems/Models`; the existing `.meta` is left untouched. The export uses meters, forward `-Z`, and up `Y`.
 4. In Unity, rebuild the bundle and then the installation ZIP as described in the main README.
 5. In a clean development profile, check size, materials, scanning, pickup, grip, and dropping. A geometry change may require new `[Holding]` values and resting rotations.
@@ -14,11 +14,11 @@ For an edited mug, run from the project root:
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python scripts/Export-Edited-Model.py -- --project-root . --model QuotaMug
 ```
 
-For the trams, use `--model Ringhoffer240` or `--model Ringhoffer2172`. The script accepts the ID of any `Art/<ID>.blend`, and `--all` exports every model in turn. The two frame models `MoonFrame` and `MoonFramePlaced` share an atlas. Use `--all --validate-only` to check the sources without writing any FBX.
+For the trams, use `--model Ringhoffer240`, `Ringhoffer2172`, `Mazacka` or `MazackaChristmas`. The script accepts the ID of any `Art/<ID>.blend`, and `--all` exports every model in turn. The two frame models `MoonFrame` and `MoonFramePlaced` share an atlas. Use `--all --validate-only` to check the sources without writing any FBX.
 
 Keep one visible, selectable mesh per item, except for the two cars of the 2172 set. Each mesh needs one UV map and all parts must share one material. The exporter checks these requirements, the packed and external textures, and the dimensions needed for the in-game grip. If you change the dimensions on purpose, first check the grip and collision, then use `--allow-bounds-change`. The script writes only the **FBX**. Save changed PNGs and the icon separately. After exporting, build the Unity bundle and the installation ZIP.
 
-The second atlas `<ID>Emissive.png` (512 × 512, same UVs) is required for `Ringhoffer2172` and optional for other items. It must be packed and match the external file. The Unity builder connects it to the material automatically. The 2172 atlas lights the saloons, lamps, clerestory, route box, tail marker and headlight.
+The second atlas `<ID>Emissive.png` (512 × 512, same UVs) is required for `Ringhoffer2172`, `Mazacka` and `MazackaChristmas` and optional for other items. It must be packed and match the external file. The Unity builder connects it to the material automatically. The 2172 atlas lights the saloons, lamps, clerestory, route box, tail marker and headlight.
 
 ### Ringhoffer 2172 with trailer 1419
 
@@ -40,7 +40,25 @@ The model has 3,992 triangles. The truck mechanics are painted on the atlas to g
 - `HandGrip` turns the wrist and fingers after the game's one-handed animation. In first person it also moves the right arm 12 cm up and 14 cm forward relative to the camera so the coupler stays in view. Keep this pose and the default `[Holding]` values in sync.
 - Keep five visible, selectable empties named `TrailerPivot`, `LightHeadlight`, `LightHeadlightTarget`, `LightMotorSaloon` and `LightTrailerSaloon`. The headlight and target must occupy different positions. The exporter includes them in the FBX, and `AddTramLights` in the Unity builder places HDRP lights there. The Blender lights are only a preview. Tune brightness and range in `AddTramLights`, and the glow in `AddEmission`.
 
-The builder puts the prefab with its lights into the bundle. The game hides only the renderers of a pocketed item, so `TramSetProp` turns the lights off in the inventory and back on when the tram is taken out or dropped.
+The builder puts the prefab with its lights into the bundle. The game hides only the renderers of a pocketed item, so `LitTramProp` turns the lights off in the inventory and back on when the tram is taken out or dropped.
+
+### Mazacka 5572, everyday and Christmas
+
+The same two steps generate and export the lubricating tram. **Skip the first command after manual edits:** it overwrites both `.blend` files, all four atlases and both icons.
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python scripts/Create-Mazacka.py -- --project-root .
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python scripts/Export-Edited-Model.py -- --project-root . --model Mazacka
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python scripts/Export-Edited-Model.py -- --project-root . --model MazackaChristmas
+```
+
+- Add `--model Mazacka` or `--model MazackaChristmas` to the first command to regenerate one look, and `--skip-icon` for a quick preview.
+- Geometry is written in real meters (14 m body, bogies 6.4 m apart) and scaled by `SCALE`. The models have 2,460 and 3,396 triangles. After changing the size, update `EXPECTED_SIZE` in the exporter and `MazackaLength` in `MoreScrapAssetBuilder.cs`.
+- Both looks share the body and must keep the same outer dimensions, because the plugin uses the collider of the everyday model for both.
+- The everyday look follows photos of car 5572 from 2021–2022. The Christmas look follows photos from December 2026; its right side and rear were not visible in them and are estimated. Sponsor logos are left out.
+- Paint, metal, bogies, the winter market frieze and the greeting are Gemini images stored in `Art/Source/Mazacka`. The script lays them out and paints stripes, numbers, signs and light strings itself.
+- Keep the empties `LightHeadlight`, `LightHeadlightTarget`, `LightSaloon` and `LightCargo`. The cargo light is a work lamp behind the cab on the everyday tram and the golden glow of the skyline on the Christmas one.
+- The plugin puts both prefabs into one item and shows one of them (`MazackaProp`). The grip is the one of the 2172, held between the bogies: [preview](images/mazacka-grip.jpg).
 
 `Optimize-Models.py` uses the original files in `Art/Source` and overwrites the optimized mug and frame `.blend` files; do not run it after manual edits. `Create-Ringhoffer240.py` overwrites the tram `.blend`, FBX, atlas, and icon. For manual tram changes, use only `Export-Edited-Model.py`.
 
