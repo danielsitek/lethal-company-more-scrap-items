@@ -92,6 +92,12 @@ public sealed class Plugin : BaseUnityPlugin
         if (model == null) throw new InvalidOperationException("Missing model: " + id);
         var prefab = NetworkPrefabs.CreateNetworkPrefab(Guid + "." + id);
         DontDestroyOnLoad(prefab.transform.root.gameObject);
+        // LethalLib keeps the template under an inactive parent. Clones must not inherit
+        // HideAndDontSave or the game's ship save and late-join searches skip them.
+        prefab.hideFlags = HideFlags.None;
+        // The game reparents scrap on each client, including during SyncShipUnlockablesClientRpc.
+        // Netcode's default server-only parenting would reject these changes.
+        prefab.GetComponent<Unity.Netcode.NetworkObject>().AutoObjectParentSync = false;
         prefab.tag = "PhysicsProp"; prefab.layer = LayerMask.NameToLayer("Props");
         var visual = Instantiate(model, prefab.transform);
         visual.name = "Model";
@@ -273,8 +279,11 @@ public sealed class Plugin : BaseUnityPlugin
             Logger.LogInfo("TEST_SPAWN_COMPLETE " + TitleOf(prop));
         }
         yield return new WaitForFixedUpdate();
+        var discoverable = UnityEngine.Object.FindObjectsByType<GrabbableObject>(FindObjectsSortMode.None);
         foreach (var prop in spawned)
         {
+            if (!discoverable.Contains(prop))
+                Logger.LogError($"Ship save and late-join searches cannot find {TitleOf(prop)}.");
             var node = prop.GetComponentInChildren<ScanNodeProperties>();
             if (node == null || node.headerText != TitleOf(prop) || node.scrapValue != prop.scrapValue
                 || !ScanRayHitsNode(node))

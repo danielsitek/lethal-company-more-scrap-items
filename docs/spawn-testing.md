@@ -4,6 +4,7 @@
 - V části `[Development]` nastav `SpawnInShipForTesting = true` a `RunHoldingTest = false`.
 - Spusť hru přes **Start modded** a zvol **LAN → Host → Local-only**. Použij prázdnou testovací pozici. Po několika sekundách se všech pět předmětů objeví u postavy, Mazačka dvakrát: v běžné i vánoční podobě.
 - V `BepInEx/LogOutput.log` zkontroluj pro každý předmět záznamy `TEST_SPAWN_COMPLETE` a `TEST_SCAN_NODE`. Druhý záznam potvrzuje, že zásah na vrstvě `ScanNode` vede ke správnému názvu a hodnotě. Pro kontrolu popisků ve hře odstup několik metrů, podívej se na předměty a stiskni pravé tlačítko myši.
+- Hlášení `Ship save and late-join searches cannot find` znamená, že hra předmět při ukládání a připojení dalšího hráče nenajde. Zkontroluj, zda instance nezdědila příznak `HideAndDontSave` z LethalLib.
 
 ## Automatický test úchopu
 
@@ -31,7 +32,7 @@ Při ručním testu přepni několikrát přímo mezi dvěma soupravami. Paže s
 Vývojový spawn vytvoří vždy obě podoby bez ohledu na datum. Losování ověř na běžném šrotu: nastav `MazackaRarity = 1000` a v části `[Mazacka]` postupně `ChristmasChanceInSeason` i `ChristmasChanceOffSeason` na 100 a pak na 0. Rozhoduje datum a nastavení hostitele. Zkontroluj také:
 
 - druhý hráč vidí stejnou podobu, i když se připojí později;
-- podoba zůstane stejná po uložení a načtení hry s Mazačkou v lodi;
+- po uložení hry s oběma Mazačkami v lodi vypni vývojový spawn, nastav obě šance na 0 a načti stejnou pozici. V lodi má zůstat jedna běžná a jedna vánoční Mazačka;
 - vánoční podoba má v inventáři vlastní ikonu a ve skenu název „Christmas Mazacka tram“.
 
 Po testu vypni `SpawnInShipForTesting` i `RunHoldingTest` a vymaž hodnotu `HoldingTestItem`.
