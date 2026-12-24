@@ -12,6 +12,7 @@
 ### Zbývá na Windows
 
 - Sestavit v Unity prefaby, materiály a AssetBundle, uložit nové soubory `.meta` a znovu připravit `release-inputs/`. Do té doby nová DLL s dosavadním balíčkem modelů skončí při startu chybou o chybějícím modelu.
+- Zkontrolovat sílu vánoční záře v tmavém interiéru. Na rozdíl od 2172 slabě svítí celá karoserie; pokud přezáří potisk a žárovky, sniž činitel `(.20, .245, .29)` v `Create-Mazacka.py`.
 - Ve hře projít [test úchopu a podoby](spawn-testing.md): světla, úchop, zvonek, sken, ikonu v inventáři, druhého a později připojeného hráče a uložení hry. Nic z toho zatím ve hře neběželo.
 
 ## Ringhoffer 2172: úchop, houpání vlečného vozu a zhasínání — 2026-12-24
