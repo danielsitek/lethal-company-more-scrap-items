@@ -335,11 +335,14 @@ public sealed class Plugin : BaseUnityPlugin
         bool held = expected is "held" or "reequipped";
         bool pocketed = expected == "pocketed";
         int lit = tram.GetComponentsInChildren<Light>(true).Count(lamp => lamp.isActiveAndEnabled);
+        var cars = tram.GetComponentsInChildren<MeshRenderer>(true);
+        int visible = cars.Count(car => car.enabled && car.gameObject.activeInHierarchy);
         bool grip = tram.GetComponent<HandGrip>().Active;
         float bend = tram.TrailerBend;
-        bool valid = tram.isPocketed == pocketed && lit == (pocketed ? 0 : 3) && grip == held &&
+        bool valid = cars.Length == 2 && visible == (pocketed ? 0 : 2) &&
+            tram.isPocketed == pocketed && lit == (pocketed ? 0 : 3) && grip == held &&
             (held ? bend > 1f : bend < .01f);
-        Logger.LogInfo($"TRAM_STATE expected={expected}; valid={valid}; lit={lit}; grip={grip}; trailerBend={bend:F1}");
+        Logger.LogInfo($"TRAM_STATE expected={expected}; valid={valid}; lit={lit}; visible={visible}; grip={grip}; trailerBend={bend:F1}");
         if (!valid) Logger.LogError("Tram set presentation did not match the grab state.");
     }
 

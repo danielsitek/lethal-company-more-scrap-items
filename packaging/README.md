@@ -26,4 +26,6 @@ After the first launch, edit `BepInEx/config/danielsitek.more-scrap-items.cfg` i
 - `[Spawn]` — `QuotaMugRarity`, `MoonFrameRarity`, `Ringhoffer240Rarity`, and `Ringhoffer2172Rarity` set each item's relative spawn weight. Set a value to `0` to disable that item.
 - `[Holding]` — adjust each item's position and rotation in the player's hand. The default poses are ready to use.
 
+For the new Ringhoffer 2172 grip, use `Ringhoffer2172GripPosition` and `Ringhoffer2172GripRotation`. The old `Ringhoffer2172Position` and `Ringhoffer2172Rotation` entries are ignored.
+
 The `[Development]` options are for local testing and should stay disabled during normal play.

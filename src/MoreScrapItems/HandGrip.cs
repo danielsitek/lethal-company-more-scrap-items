@@ -1,3 +1,4 @@
+using GameNetcodeStuff;
 using UnityEngine;
 
 namespace Dan.MoreScrapItems;
@@ -31,6 +32,7 @@ public sealed class HandGrip : MonoBehaviour
     private readonly Quaternion[] written = new Quaternion[BoneNames.Length + 1];
     private readonly bool[] posed = new bool[BoneNames.Length + 1];
     private Transform? anchor;
+    private PlayerControllerB? holder;
     private float handWeight;
     private Transform? upperArm;
     private Vector3 armRest, armWritten;
@@ -39,13 +41,25 @@ public sealed class HandGrip : MonoBehaviour
 
     public void Refresh(GrabbableObject item)
     {
-        var player = item.playerHeldBy;
-        bool held = item.isHeld && !item.isPocketed && player != null && item.parentObject != null;
-        if (!held || item.parentObject != anchor) Release();
-        if (!held) return;
-        if (anchor == null) Attach(item.parentObject!);
+        var target = item.parentObject;
+        if (!item.isHeld || item.isPocketed || target == null)
+        {
+            if (holder != null || anchor != null) Release();
+            return;
+        }
+        if (target != anchor || holder == null)
+        {
+            Release();
+            // v81 syncs the server hand anchor but omits playerHeldBy for late joiners.
+            var owner = item.playerHeldBy;
+            if (owner == null) owner = target.GetComponentInParent<PlayerControllerB>();
+            if (owner == null || (target != owner.localItemHolder && target != owner.serverItemHolder)) return;
+            holder = owner;
+            Attach(target);
+        }
+        var player = holder;
         // Ladders, levers and terminals animate the arm themselves.
-        bool busy = player!.inSpecialInteractAnimation || player.isClimbingLadder;
+        bool busy = player.inSpecialInteractAnimation || player.isClimbingLadder;
         handWeight = Mathf.MoveTowards(handWeight, busy ? 0 : 1, Time.deltaTime / BlendTime);
         // Only the first-person arms sit this close to the camera. Move the entire
         // right arm with the grip to keep the coupler visible below the motor car.
@@ -94,7 +108,7 @@ public sealed class HandGrip : MonoBehaviour
         posed[index] = true;
     }
 
-    private void Release()
+    internal void Release()
     {
         for (int i = 0; i < bones.Length; i++)
         {
@@ -104,6 +118,7 @@ public sealed class HandGrip : MonoBehaviour
             posed[i] = false;
         }
         anchor = null;
+        holder = null;
         if (upperArm != null && upperArm.localPosition.Equals(armWritten)) upperArm.localPosition = armRest;
         upperArm = null;
         handWeight = 0;

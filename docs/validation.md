@@ -13,6 +13,13 @@
 
 Ve hře zbývá ověřit delší chůzi a sprint, úchop jiného předmětu po odložení, žebřík, terminál a pohled druhého hráče. Slyšitelnost zvonku a zobrazení popisku soupravy při ručním skenu se v tomto testu nepodařilo potvrdit.
 
+### Kontroly po revizi kódu
+
+- Blender 5.2.1 původně při skrytí vleku klávesou H vyexportoval pouze motorový vůz, přestože hlásil 3 992 trojúhelníků. Po opravě odmítla validace i export skrytý vlek a čep posunutý o 5 m. V obou případech zůstal kontrolní součet cílového FBX beze změny. U platné kopie zpětný import potvrdil oba vozy a čep. Kontrolou `--all --validate-only` prošlo všech pět modelů.
+- Unity 2022.3.9f1 znovu sestavilo prefab a AssetBundle s kontrolou vzdálenosti čepu od obou vozů. Obsah balíčku modelů zůstal shodný. Plugin Release prošel bez chyb a varování, instalační ZIP prošel kontrolou `Validate-Release.py`.
+- V kódu hry v81 metoda `SyncAlreadyHeldObjectsClientRpc` při připojení předá kotvu ruky, ale nevyplní `playerHeldBy`. Izolovaný test v .NET s náhradami herních objektů ověřil dohledání držitele podle kotvy a návrat paže do původní polohy při 20 přímých přepnutích mezi dvěma soupravami bez zásahu animátoru.
+- Herní výsledky výše pocházejí z verze před revizí. Pozdní připojení druhého klienta, přímé přepínání dvou souprav a nová kontrola počtu viditelných vozů v `TRAM_STATE` zatím nebyly ověřeny přímo ve hře.
+
 ### Předchozí kontroly na macOS
 
 - Blender 5.3.1: původní generátor vytvořil geometrii i atlasy shodné s uloženým modelem, proto byl model upraven přes něj. Souprava má dva meshe (2 502 + 1 490 = 3 992 trojúhelníků), atlasy beze změny a na přání o desetinu větší rozměry: 1,094 × 0,1148 × 0,2273 m. Zpětný import FBX potvrdil oba meshe, pět kotev a délku 1,094 m. `Export-Edited-Model.py --all --validate-only` prošel u všech pěti modelů.

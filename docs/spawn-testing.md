@@ -13,13 +13,15 @@ Hra předmět zvedne, 45 sekund ho drží a poté odloží. Během držení se k
 
 U soupravy nech jeden slot volný. Po 45 sekundách na něj test přepne, za sekundu se vrátí a po dalších dvou sekundách soupravu odloží. Všechny čtyři řádky `TRAM_STATE` mají mít `valid=True`.
 
-| Stav | Rozsvícená světla (`lit`) | Úchop (`grip`) | Vlečný vůz |
-| --- | --- | --- | --- |
-| `held` | 3 | True | visí |
-| `pocketed` | 0 | False | skrytý a narovnaný |
-| `reequipped` | 3 | True | visí |
-| `placed` | 3 | False | narovnaný |
+| Stav | Rozsvícená světla (`lit`) | Viditelné vozy (`visible`) | Úchop (`grip`) | Vlečný vůz |
+| --- | --- | --- | --- | --- |
+| `held` | 3 | 2 | True | visí |
+| `pocketed` | 0 | 0 | False | skrytý a narovnaný |
+| `reequipped` | 3 | 2 | True | visí |
+| `placed` | 3 | 2 | False | narovnaný |
 
 `TRAM_FLOOR` měří výšku ve středu celé soupravy. Po testu ještě zvedni jiný předmět a zkontroluj, že ruka používá běžnou herní animaci.
+
+Při ručním testu přepni několikrát přímo mezi dvěma soupravami. Paže se nesmí s každým přepnutím posunout dál. V multiplayeru se připoj až ve chvíli, kdy druhý hráč drží soupravu. Zkontroluj, že jeho ruka podpírá motorový vůz už před prvním přepnutím slotu.
 
 Po testu vypni `SpawnInShipForTesting` i `RunHoldingTest` a vymaž hodnotu `HoldingTestItem`.

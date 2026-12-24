@@ -23,6 +23,13 @@ public sealed class TramSetProp : PhysicsProp
         grip = handGrip;
     }
 
+    public override void PocketItem()
+    {
+        // Release before the next item can read the same arm in its LateUpdate.
+        grip.Release();
+        base.PocketItem();
+    }
+
     public override void LateUpdate()
     {
         // The item follows an anchor inside the hand, so the hand has to be posed first.
