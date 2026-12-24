@@ -11,6 +11,12 @@ public static class MoreScrapAssetBuilder
 {
     const string Root = "Assets/MoreScrapItems";
     const float Ringhoffer2172Length = 1.094f;
+    const float MazackaLength = .6242f;
+
+    // Trams whose FBX carries Light* anchors and whose atlas has an emissive counterpart, with their real length.
+    static readonly Dictionary<string, float> LitTramLength = new Dictionary<string, float> {
+        { "Ringhoffer2172", Ringhoffer2172Length }, { "Mazacka", MazackaLength }, { "MazackaChristmas", MazackaLength }
+    };
 
     static MoreScrapAssetBuilder()
     {
@@ -33,15 +39,17 @@ public static class MoreScrapAssetBuilder
             MakeModel("MoonFrame", 1.4f);
             MakeModel("MoonFramePlaced", 1.4f, "MoonFrame");
             MakeModel("Ringhoffer240", 1.0f);
-            MakeModel("Ringhoffer2172", 1.0f, null, Ringhoffer2172Length);
+            foreach (var tram in LitTramLength) MakeModel(tram.Key, 1.0f, null, tram.Value);
             var mugVariants = MakeMaterialVariants("QuotaMug");
             AssetDatabase.SaveAssets();
             var itemAssets = new[] {
                 Root + "/Prefabs/QuotaMug.prefab", Root + "/Prefabs/MoonFrame.prefab",
                 Root + "/Prefabs/MoonFramePlaced.prefab",
                 Root + "/Prefabs/Ringhoffer240.prefab", Root + "/Prefabs/Ringhoffer2172.prefab",
+                Root + "/Prefabs/Mazacka.prefab", Root + "/Prefabs/MazackaChristmas.prefab",
                 Root + "/Models/QuotaMugIcon.png", Root + "/Models/MoonFrameIcon.png",
-                Root + "/Models/Ringhoffer240Icon.png", Root + "/Models/Ringhoffer2172Icon.png", Root + "/Audio/Ringhoffer240Bell.wav"
+                Root + "/Models/Ringhoffer240Icon.png", Root + "/Models/Ringhoffer2172Icon.png",
+                Root + "/Models/MazackaIcon.png", Root + "/Models/MazackaChristmasIcon.png", Root + "/Audio/Ringhoffer240Bell.wav"
             };
             var paths = itemAssets.Concat(mugVariants).ToArray();
             var report = new List<string>();
@@ -73,19 +81,19 @@ public static class MoreScrapAssetBuilder
                 if (prefab.name == "Ringhoffer240" &&
                     (bounds.size.x < .535f || bounds.size.x > .545f))
                     throw new Exception($"Ringhoffer240 must be 0.540 m long in Unity; got {bounds.size.x:F4} m.");
-                if (prefab.name == "Ringhoffer2172")
+                if (LitTramLength.TryGetValue(prefab.name, out var length))
                 {
-                    if (Mathf.Abs(bounds.size.x - Ringhoffer2172Length) > .005f)
-                        throw new Exception($"Ringhoffer2172 must be {Ringhoffer2172Length} m long in Unity; got {bounds.size.x:F4} m.");
+                    if (Mathf.Abs(bounds.size.x - length) > .005f)
+                        throw new Exception($"{prefab.name} must be {length} m long in Unity; got {bounds.size.x:F4} m.");
                     var lights = prefab.GetComponentsInChildren<HDAdditionalLightData>();
                     if (lights.Length != 3 || lights.Count(l => l.type == HDLightType.Spot) != 1 ||
                         lights.Count(l => l.type == HDLightType.Point) != 2)
-                        throw new Exception("Ringhoffer2172: expected a headlight and two saloon lights.");
+                        throw new Exception(prefab.name + ": expected a headlight and two point lights.");
                     var material = renderers[0].sharedMaterial;
                     var emission = material.GetTexture("_EmissiveColorMap") as Texture2D;
                     if (emission == null || emission.width != 512 || emission.height != 512 ||
                         emission.mipmapCount <= 1 || !material.IsKeywordEnabled("_EMISSIVE_COLOR_MAP"))
-                        throw new Exception("Ringhoffer2172: expected an active 512x512 emissive atlas with mipmaps.");
+                        throw new Exception(prefab.name + ": expected an active 512x512 emissive atlas with mipmaps.");
                 }
                 report.Add($"{prefab.name} triangles={triangles} renderers={renderers.Length} materials=1 texture={texture.width}x{texture.height} format={texture.format} mipmaps={texture.mipmapCount} bounds={bounds.size:F4}");
             }
@@ -150,7 +158,8 @@ public static class MoreScrapAssetBuilder
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
             if (model == null) throw new Exception("Missing model: " + modelPath);
             var visual = (GameObject)PrefabUtility.InstantiatePrefab(model);
-            if (id == "Ringhoffer2172") visual.name = "TramSet";
+            // The main mesh keeps the item ID, so the FBX root around it needs another name.
+            if (LitTramLength.ContainsKey(id)) visual.name = "TramSet";
             visual.transform.SetParent(root.transform, false);
             visual.transform.localScale = Vector3.one * scale;
             var renderers = visual.GetComponentsInChildren<MeshRenderer>();
@@ -160,7 +169,7 @@ public static class MoreScrapAssetBuilder
             var collider = root.AddComponent<BoxCollider>();
             collider.center = bounds.center;
             collider.size = bounds.size;
-            if (id == "Ringhoffer2172") AddTramLights(root, visual, bounds);
+            if (LitTramLength.ContainsKey(id)) AddTramLights(root, visual, bounds);
             PrefabUtility.SaveAsPrefabAsset(root, Root + "/Prefabs/" + id + ".prefab");
         }
         finally { UnityEngine.Object.DestroyImmediate(root); }
@@ -225,7 +234,7 @@ public static class MoreScrapAssetBuilder
         Vector3 Anchor(string name)
         {
             var anchor = visual.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
-            if (anchor == null) throw new Exception("Ringhoffer2172: missing light anchor " + name);
+            if (anchor == null) throw new Exception(root.name + ": missing light anchor " + name);
             return anchor.position;
         }
         var lamp = Anchor("LightHeadlight");
@@ -233,6 +242,14 @@ public static class MoreScrapAssetBuilder
         var headlight = AddLight(root, "Headlight", LightType.Spot, lamp, bounds, new Color(1f, .90f, .72f), 35f, 9f);
         headlight.transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
         headlight.SetSpotAngle(70f, 25f);
+        if (root.name.StartsWith("Mazacka"))
+        {
+            AddLight(root, "SaloonLight", LightType.Point, Anchor("LightSaloon"), bounds, new Color(1f, .76f, .46f), 8f, 1.6f);
+            var christmas = root.name == "MazackaChristmas";
+            AddLight(root, "CargoLight", LightType.Point, Anchor("LightCargo"), bounds,
+                christmas ? new Color(1f, .68f, .28f) : new Color(1f, .86f, .66f), christmas ? 16f : 6f, christmas ? 2.4f : 1.4f);
+            return;
+        }
         AddLight(root, "MotorSaloonLight", LightType.Point, Anchor("LightMotorSaloon"), bounds, new Color(1f, .76f, .46f), 8f, 1.6f);
         AddLight(root, "TrailerSaloonLight", LightType.Point, Anchor("LightTrailerSaloon"), bounds, new Color(1f, .76f, .46f), 8f, 1.6f);
     }
@@ -309,8 +326,9 @@ public static class MoreScrapAssetBuilder
         }
         material.SetColor("_BaseColor", Color.white);
         material.SetTexture("_BaseColorMap", texture);
-        material.SetFloat("_Metallic", modelId == "QuotaMug" ? .12f : modelId.StartsWith("Ringhoffer") ? .08f : 0);
-        material.SetFloat("_Smoothness", modelId == "QuotaMug" ? .65f : modelId.StartsWith("Ringhoffer") ? .4f : .3f);
+        var tram = modelId.StartsWith("Ringhoffer") || modelId.StartsWith("Mazacka");
+        material.SetFloat("_Metallic", modelId == "QuotaMug" ? .12f : tram ? .08f : 0);
+        material.SetFloat("_Smoothness", modelId == "QuotaMug" ? .65f : tram ? .4f : .3f);
         material.SetFloat("_DoubleSidedEnable", 0);
         material.SetFloat("_CullMode", 2);
         material.SetFloat("_CullModeForward", 2);
