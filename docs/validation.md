@@ -9,11 +9,22 @@
 - Plugin Release se sestavil bez chyb a varování proti referenčním knihovnám hry v81 z NuGet, s náhradou za MMHOOK. Izolovaný test potvrdil výběr měsíců přes přelom roku a při 200 000 losech podíl 95,1 % v prosinci a 5,0 % v červenci.
 - `MoreScrapAssetBuilder.cs` prošel kontrolou syntaxe a typů Unity a HDRP; volání UnityEditoru se tu ověřit nedají.
 
-### Zbývá na Windows
+### Windows a Lethal Company v81
 
-- Sestavit v Unity prefaby, materiály a AssetBundle, uložit nové soubory `.meta` a znovu připravit `release-inputs/`. Do té doby nová DLL s dosavadním balíčkem modelů skončí při startu chybou o chybějícím modelu.
-- Zkontrolovat sílu vánoční záře v tmavém interiéru. Na rozdíl od 2172 slabě svítí celá karoserie; pokud přezáří potisk a žárovky, sniž činitel `(.20, .245, .29)` v `Create-Mazacka.py`.
-- Ve hře projít [test úchopu a podoby](spawn-testing.md): světla, úchop, zvonek, sken, ikonu v inventáři, druhého a později připojeného hráče a uložení hry. Nic z toho zatím ve hře neběželo.
+- Blender 5.2.1 ověřil všech sedm modelů přes `--all --validate-only`. Zdroje z novější verze Blenderu zůstaly beze změny.
+- Unity 2022.3.9f1 dvakrát vytvořilo shodný AssetBundle. První běh hlásil chybu při načítání lokální knihovny Burst. Druhý s `--burst-disable-compilation` proběhl bez této chyby. Oba prefaby mají rozměry 0,6242 × 0,2019 × 0,1204 m, jeden renderer, jeden materiál, dvě textury 512 × 512 s mipmapami a tři světla. Běžná verze má 2 460 trojúhelníků, vánoční 3 396.
+- Po sjednocení popisu v `thunderstore.toml` a `packaging/manifest.json` prošel ZIP 0.1.0 kontrolou `Validate-Release.py`. Plugin Release se sestavil proti místním knihovnám bez chyb a varování.
+- V pohledu první osoby ruka podpírá obě varianty zespodu mezi podvozky. Po zhasnutí světel v lodi je na vánočním voze pořád vidět boční potisk, světelné řetězy i zlatá výzdoba. Intenzita záře i poloha ruky zůstaly beze změny.
+- První test odhalil, že hra při ukládání ani při synchronizaci držených předmětů nenašla žádný předmět modu. Příčinou byl zděděný příznak `HideAndDontSave` z LethalLib 1.2.0. Po jeho odstranění hostitel našel všechny předměty. Při pozdním připojení ještě Netcode odmítal změny rodiče v `SyncShipUnlockablesClientRpc`. Plugin teď nechává přesun předmětů do lodi na hře.
+- Závěrečný test proběhl ve dvou místních instancích hry v režimu LAN na jednom počítači, v kopiích profilu `MoreScrapItems-Dev` se stejnou DLL a AssetBundle ze ZIPu. Vývojový spawn vytvořil šest objektů. `TEST_SCAN_NODE` u obou Mazaček potvrdil hodnotu 165 a názvy `Mazacka tram` a `Christmas Mazacka tram`. V inventáři se zobrazily různé ikony.
+- U obou podob prošly všechny čtyři stavy [testu úchopu](spawn-testing.md). Při přepnutí do kapsy zhasla tři světla, model se skryl a úchop se uvolnil. Po návratu se vše obnovilo. Po odložení měly obě tramvaje mezeru nad podlahou 0,0000 m a log potvrdil spuštění zvonku.
+- Druhý klient se připojil, když hostitel držel běžnou Mazačku. Už při připojení se shodovaly modely, názvy, hodnoty i úchop. Při následném zvednutí vánoční Mazačky se aktivoval úchop také na klientovi. Chyba `NotServerException` se už neobjevila.
+- Na měsíci Experimentation při `MazackaRarity = 1000` a obou šancích hostitele na 100 % bylo všech pět nově vytvořených Mazaček vánočních. Klient měl obě šance na 0 %, přesto se u všech pěti shodovala síťová ID, podoba, název skenu i hodnoty (46, 69, 50, 60 a 54).
+- Před přistáním hostitel uložil obě podoby v lodi na stejném místě jako hodnoty 1 a 2. Po restartu s vypnutým vývojovým spawnem a oběma šancemi na 0 % hra načetla všech šest předmětů včetně jedné běžné a jedné vánoční Mazačky. Obě nové Mazačky na Experimentation byly běžné.
+- Regresní test soupravy Ringhoffer 2172 potvrdil `valid=True` ve všech čtyřech stavech. Při držení byly vidět oba vozy a svítila tři světla. Po odložení se vlek narovnal a mezera nad podlahou byla 0,0000 m.
+- Profil `MoreScrapItems-Dev` obsahuje ověřenou DLL a AssetBundle ze ZIPu. Vývojové testy jsou vypnuté. Kontrolní součty původních tří uložených pozic i obecných dat hry se po testu shodovaly se zálohou.
+
+Test ověřil názvy přes komponenty skeneru a přehrávání zvonku přes stav zdroje zvuku. Ruční zobrazení popisků a slyšitelnost zvonku zůstávají neověřené. Před vydáním je třeba znovu připravit `release-inputs/` podle [návodu](release.md).
 
 ## Ringhoffer 2172: úchop, houpání vlečného vozu a zhasínání — 2026-12-24
 
