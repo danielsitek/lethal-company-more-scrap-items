@@ -1,5 +1,38 @@
 # Ověření
 
+## Mazačka 5572, běžná a vánoční — 2026-12-24
+
+### Ověřeno na macOS
+
+- Blender 5.3.1: `Create-Mazacka.py` vytvořil oba modely (2 460 a 3 396 trojúhelníků, 0,6242 × 0,1203 × 0,2019 m), atlasy 512 × 512 a ikony. Vzhled byl porovnán s dostupnými fotografiemi; pravý bok a zadní část vánoční podoby jsou odhad. `Export-Edited-Model.py --all --validate-only` prošel u všech sedmi modelů. Zpětný import obou FBX potvrdil počty trojúhelníků, rozměry a čtyři kotvy světel.
+- Úchop byl vykreslen v Blenderu na stejném rigu a ve stejné póze ruky jako u soupravy 2172 ([náhled](images/mazacka-grip.jpg)). Spodek vozu mezi podvozky je v místě dlaně o 0,8 mm níž než u 2172 a offset to vyrovnává. Měřítko ruky v první osobě a poloha kamery jsou odhad.
+- Plugin Release se sestavil bez chyb a varování proti referenčním knihovnám hry v81 z NuGet, s náhradou za MMHOOK. Izolovaný test potvrdil výběr měsíců přes přelom roku a při 200 000 losech podíl 95,1 % v prosinci a 5,0 % v červenci.
+- `MoreScrapAssetBuilder.cs` prošel kontrolou syntaxe a typů Unity a HDRP; volání UnityEditoru se tu ověřit nedají.
+
+### Windows a Lethal Company v81
+
+- Blender 5.2.1 ověřil všech sedm modelů přes `--all --validate-only`. Zdroje z novější verze Blenderu zůstaly beze změny.
+- Unity 2022.3.9f1 dvakrát vytvořilo shodný AssetBundle. První běh hlásil chybu při načítání lokální knihovny Burst. Druhý s `--burst-disable-compilation` proběhl bez této chyby. Oba prefaby mají rozměry 0,6242 × 0,2019 × 0,1204 m, jeden renderer, jeden materiál, dvě textury 512 × 512 s mipmapami a tři světla. Běžná verze má 2 460 trojúhelníků, vánoční 3 396.
+- Po sjednocení popisu v `thunderstore.toml` a `packaging/manifest.json` prošel ZIP 0.1.0 kontrolou `Validate-Release.py`. Plugin Release se sestavil proti místním knihovnám bez chyb a varování.
+- V pohledu první osoby ruka podpírá obě varianty zespodu mezi podvozky. Po zhasnutí světel v lodi je na vánočním voze pořád vidět boční potisk, světelné řetězy i zlatá výzdoba. Intenzita záře i poloha ruky zůstaly beze změny.
+- První test odhalil, že hra při ukládání ani při synchronizaci držených předmětů nenašla žádný předmět modu. Příčinou byl zděděný příznak `HideAndDontSave` z LethalLib 1.2.0. Po jeho odstranění hostitel našel všechny předměty. Při pozdním připojení ještě Netcode odmítal změny rodiče v `SyncShipUnlockablesClientRpc`. Plugin teď nechává přesun předmětů do lodi na hře.
+- Závěrečný test proběhl ve dvou místních instancích hry v režimu LAN na jednom počítači, v kopiích profilu `MoreScrapItems-Dev` se stejnou DLL a AssetBundle ze ZIPu. Vývojový spawn vytvořil šest objektů. `TEST_SCAN_NODE` u obou Mazaček potvrdil hodnotu 165 a názvy `Mazacka tram` a `Christmas Mazacka tram`. V inventáři se zobrazily různé ikony.
+- U obou podob prošly všechny čtyři stavy [testu úchopu](spawn-testing.md). Při přepnutí do kapsy zhasla tři světla, model se skryl a úchop se uvolnil. Po návratu se vše obnovilo. Po odložení měly obě tramvaje mezeru nad podlahou 0,0000 m a log potvrdil spuštění zvonku.
+- Druhý klient se připojil, když hostitel držel běžnou Mazačku. Už při připojení se shodovaly modely, názvy, hodnoty i úchop. Při následném zvednutí vánoční Mazačky se aktivoval úchop také na klientovi. Chyba `NotServerException` se už neobjevila.
+- Na měsíci Experimentation při `MazackaRarity = 1000` a obou šancích hostitele na 100 % bylo všech pět nově vytvořených Mazaček vánočních. Klient měl obě šance na 0 %, přesto se u všech pěti shodovala síťová ID, podoba, název skenu i hodnoty (46, 69, 50, 60 a 54).
+- Před přistáním hostitel uložil obě podoby v lodi na stejném místě jako hodnoty 1 a 2. Po restartu s vypnutým vývojovým spawnem a oběma šancemi na 0 % hra načetla všech šest předmětů včetně jedné běžné a jedné vánoční Mazačky. Obě nové Mazačky na Experimentation byly běžné.
+- Regresní test soupravy Ringhoffer 2172 potvrdil `valid=True` ve všech čtyřech stavech. Při držení byly vidět oba vozy a svítila tři světla. Po odložení se vlek narovnal a mezera nad podlahou byla 0,0000 m.
+- Profil `MoreScrapItems-Dev` obsahuje ověřenou DLL a AssetBundle ze ZIPu. Vývojové testy jsou vypnuté. Kontrolní součty původních tří uložených pozic i obecných dat hry se po testu shodovaly se zálohou.
+
+Test ověřil názvy přes komponenty skeneru a přehrávání zvonku přes stav zdroje zvuku. Ruční zobrazení popisků a slyšitelnost zvonku zůstávají neověřené. Před vydáním je třeba znovu připravit `release-inputs/` podle [návodu](release.md).
+
+### Kontroly po revizi kódu
+
+- V nové verzi testu hostitel kontroluje požadovanou podobu, aktivní model i název skenu. Obě Mazačky prošly všemi čtyřmi stavy. Druhý klient připojený během držení běžné Mazačky u obou vozů zaznamenal zhasnutí všech tří světel a uvolnění úchopu při přepnutí slotu i jejich obnovení po návratu.
+- V oddělené testovací kopii pluginu bez volání `ForceLook` se při nulové šanci na vánoční variantu objevily dvě běžné Mazačky. Test správně ohlásil chybnou podobu i nesprávný název skenu druhého vozu.
+- Kontrola společného kolizního boxu prošla samostatným testem s daty obou prefabů a typy `Bounds` a `Vector3` z Unity 2022.3.9f1. Přijala původní boxy i posun o 1 mm. Odmítla posun o 3 cm oběma směry i zvětšení nebo zmenšení rozměru o 3 cm.
+- Editorový kód se po revizi přeložil přímo proti knihovnám projektu. Nové sestavení přes Unity zastavila zásada řízení aplikací Windows při načítání `Bee.TundraBackend.dll` (`0x800711C7`). Herní test použil novou DLL a dříve ověřený AssetBundle. Modely, textury a prefaby se při revizi nezměnily.
+
 ## Ringhoffer 2172: úchop, houpání vlečného vozu a zhasínání — 2026-12-24
 
 ### Windows a Lethal Company v81

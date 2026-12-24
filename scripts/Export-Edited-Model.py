@@ -31,12 +31,18 @@ textures_dir = root / 'Assets/MoreScrapItems/Textures'
 report_path = art_dir / 'optimization-report.json'
 report = json.loads(report_path.read_text(encoding='utf-8')) if report_path.is_file() else {}
 # Generated models without an optimization-report entry: expected size in metres (x, y, z; None = unchecked).
-EXPECTED_SIZE = {'Ringhoffer240': (.540, None, None), 'Ringhoffer2172': (1.094, .1148, .2273)}
+EXPECTED_SIZE = {'Ringhoffer240': (.540, None, None), 'Ringhoffer2172': (1.094, .1148, .2273),
+                 'Mazacka': (.6242, .1203, .2019), 'MazackaChristmas': (.6242, .1203, .2019)}
 # Z-up trams built like Ringhoffer240 keep the axis conversion on the FBX root instead of baking it.
-UNBAKED_AXIS_MODELS = {'Ringhoffer240', 'Ringhoffer2172'}
+UNBAKED_AXIS_MODELS = {'Ringhoffer240', 'Ringhoffer2172', 'Mazacka', 'MazackaChristmas'}
 # Models made of several rigid meshes; every other model has exactly one, named after the item.
 MODEL_PARTS = {'Ringhoffer2172': ('Ringhoffer2172', 'Ringhoffer2172Trailer')}
-TRAM_SET_ANCHORS = ('TrailerPivot', 'LightHeadlight', 'LightHeadlightTarget', 'LightMotorSaloon', 'LightTrailerSaloon')
+# Empties the asset builder turns into lights and joints; these models also need an emissive atlas.
+MAZACKA_ANCHORS = ('LightHeadlight', 'LightHeadlightTarget', 'LightSaloon', 'LightCargo')
+MODEL_ANCHORS = {
+    'Ringhoffer2172': ('TrailerPivot', 'LightHeadlight', 'LightHeadlightTarget', 'LightMotorSaloon', 'LightTrailerSaloon'),
+    'Mazacka': MAZACKA_ANCHORS, 'MazackaChristmas': MAZACKA_ANCHORS,
+}
 
 if args.model:
     if Path(args.model).name != args.model or args.model in ('.', '..') or not args.model.isidentifier():
@@ -56,6 +62,7 @@ def check_and_export(name):
     bpy.ops.wm.open_mainfile(filepath=str(source))
     meshes = [obj for obj in bpy.context.scene.objects if obj.type == 'MESH']
     parts = MODEL_PARTS.get(name, (name,))
+    required_anchors = MODEL_ANCHORS.get(name, ())
     if sorted(obj.name for obj in meshes) != sorted(parts):
         raise RuntimeError(f'{name}: expected exactly these mesh objects: {", ".join(parts)}.')
     meshes.sort(key=lambda obj: parts.index(obj.name))
@@ -84,7 +91,7 @@ def check_and_export(name):
     emissive_texture = (textures_dir / f'{expected_texture_id}Emissive.png').resolve()
     allowed = {base_texture, emissive_texture}
     paths = [Path(bpy.path.abspath(image.filepath)).resolve() for image in images]
-    if name == 'Ringhoffer2172' and emissive_texture not in paths:
+    if required_anchors and emissive_texture not in paths:
         raise RuntimeError(f'{name}: missing required emissive atlas {emissive_texture.name}.')
     if paths.count(base_texture) != 1 or len(set(paths)) != len(paths) or not set(paths) <= allowed:
         raise RuntimeError(f'{name}: expected one packed atlas {base_texture} and at most one matching Emissive atlas, got {paths}.')
@@ -97,15 +104,16 @@ def check_and_export(name):
         if tuple(image.size) != (512, 512):
             raise RuntimeError(f'{name}: expected a 512x512 atlas, got {tuple(image.size)}.')
 
-    anchors = {a.name: a for a in bpy.context.scene.objects if a.type == 'EMPTY' and (a.name.startswith('Light') or a.name in TRAM_SET_ANCHORS)}
-    if name == 'Ringhoffer2172':
-        for key in TRAM_SET_ANCHORS:
+    anchors = {a.name: a for a in bpy.context.scene.objects if a.type == 'EMPTY' and (a.name.startswith('Light') or a.name in required_anchors)}
+    if required_anchors:
+        for key in required_anchors:
             if key not in anchors or not anchors[key].visible_get() or anchors[key].hide_select:
                 raise RuntimeError(f'{name}: expected a visible, selectable empty named {key}.')
         lamp = anchors['LightHeadlight'].matrix_world.translation
         target_pos = anchors['LightHeadlightTarget'].matrix_world.translation
         if (target_pos - lamp).length < 1e-6:
             raise RuntimeError(f'{name}: the headlight and its target must be at different positions.')
+    if 'TrailerPivot' in required_anchors:
         pivot = anchors['TrailerPivot'].matrix_world.translation
         for obj in meshes:
             if not any((obj.matrix_world @ v.co - pivot).length <= .02 for v in obj.data.vertices):
@@ -130,7 +138,7 @@ def check_and_export(name):
     bpy.ops.object.select_all(action='DESELECT')
     for obj in [*meshes, *anchors.values()]:
         obj.select_set(True)
-        if (obj.name in parts or obj.name in TRAM_SET_ANCHORS) and obj not in bpy.context.selected_objects:
+        if (obj.name in parts or obj.name in required_anchors) and obj not in bpy.context.selected_objects:
             raise RuntimeError(f'{name}: could not select {obj.name} for export.')
     if args.validate_only:
         print(f'MANUAL_MODEL_VALID {name}: {triangles} triangles, dimensions={tuple(high-low)}')
