@@ -22,32 +22,30 @@ public static class MugMotion
     // The game's one-handed pose, needed to turn mug keys into hand offsets.
     private static readonly Quaternion AnimatedHand = Quaternion.Euler(8.653f, 101.069f, 89.179f);    // camera space
     private static readonly Vector3 AnimatedHandPosition = new(.375f, -.235f, .594f);
-    private static readonly Vector3 LocalHolder = new(-.0022f, .0404f, -.046f), ServerHolder = new(.0022f, .0628f, -.0516f);
-    private static readonly Quaternion LocalHolderRotation = Quaternion.Euler(-10.521f, -2.32f, .148f);
-    private static readonly Quaternion ServerHolderRotation = Quaternion.Euler(-7.004f, 0, -3.11f);
 
     // Mug measurements, in item space.
     private static readonly Vector3 Lip = new(0, .108f, .09f);      // MouthPoint in the model
-    private const float InnerRadius = .08f, InsideBottom = -.092f, FullLevel = .08f, LevelStep = .032f;
+    private const float InnerRadius = MugCoffee.Radius, InsideBottom = -.092f, FullLevel = .08f, LevelStep = .032f;
 
     private static readonly Quaternion HoldingHand = AnimatedHand * Quaternion.Euler(MugGrip.Hand.HandRotation);
     private static readonly Quaternion DesignedItem = Quaternion.Euler(MugGrip.ItemRotation);
 
-    // How the mug sits in the hand. The settings can change it, so all of this follows from SetHold.
+    // How the mug sits in the hand, the same in both views (MugGrip.SettleInThirdPerson).
+    // The settings can change it, so all of this follows from SetHold.
     private static Vector3 itemPosition, itemRotation;
-    private static Vector3 lipFromHand, serverLipFromHand, restLip;
+    private static Vector3 lipFromHand, restLip;
     private static Quaternion handFromMug;
     private static Quaternion? straighten;      // from the mug as held to the mug as designed, in camera space
 
     // The resting mug leans towards the camera a little and is not quite turned to it.
     private const float RestLean = 2.5f;
-    private static readonly Vector3 RestFacing = HoldingHand * LocalHolderRotation * DesignedItem * Vector3.forward;
+    private static readonly Vector3 RestFacing = HoldingHand * MugGrip.AnchorRotation * DesignedItem * Vector3.forward;
     private static readonly float TurnToMouth = Mathf.DeltaAngle(Mathf.Atan2(RestFacing.x, RestFacing.z) * Mathf.Rad2Deg, 180);
 
     // First person, camera space. The mouth is higher than a real one, or the coffee would be out of view.
     private static readonly Vector3 Mouth = new(0, -.072f, .095f);
     // Third person, from the head bone: just outside the mask.
-    private static readonly Vector3 MaskMouth = new(0, .05f, .212f);
+    private static readonly Vector3 MaskMouth = new(0, .05f, .214f);
 
     // Third person: where the elbow points while the arm is raised, in the player's root space.
     public static readonly Vector3 ElbowHint = new(.65f, -1, -.3f);
@@ -84,11 +82,10 @@ public static class MugMotion
         itemPosition = position;
         itemRotation = rotation;
         var itemInHand = Quaternion.Euler(rotation);
-        lipFromHand = LocalHolder + LocalHolderRotation * (position + itemInHand * Lip);
-        serverLipFromHand = ServerHolder + ServerHolderRotation * (position + itemInHand * Lip);
-        handFromMug = Quaternion.Inverse(ServerHolderRotation * itemInHand);
+        lipFromHand = MugGrip.Anchor + MugGrip.AnchorRotation * (position + itemInHand * Lip);
+        handFromMug = Quaternion.Inverse(MugGrip.AnchorRotation * itemInHand);
         restLip = AnimatedHandPosition + MugGrip.Hand.ArmOffset + HoldingHand * lipFromHand;
-        var wrist = HoldingHand * LocalHolderRotation;
+        var wrist = HoldingHand * MugGrip.AnchorRotation;
         straighten = rotation.Equals(MugGrip.ItemRotation) ? null
             : wrist * DesignedItem * Quaternion.Inverse(wrist * itemInHand);
         sipLip = new(
@@ -135,7 +132,7 @@ public static class MugMotion
 
         var mug = Quaternion.Euler(-tilt, 0, roll) * Quaternion.Euler(0, 180, 0);
         pose.ThirdPersonWrist = mug * handFromMug;
-        pose.ThirdPersonHand = Quaternion.Euler(-head, 0, 0) * MaskMouth + (lip - Mouth) - pose.ThirdPersonWrist * serverLipFromHand;
+        pose.ThirdPersonHand = Quaternion.Euler(-head, 0, 0) * MaskMouth + (lip - Mouth) - pose.ThirdPersonWrist * lipFromHand;
         return pose;
     }
 

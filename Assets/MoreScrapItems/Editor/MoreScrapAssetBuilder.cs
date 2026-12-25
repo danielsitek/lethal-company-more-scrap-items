@@ -14,7 +14,7 @@ public static class MoreScrapAssetBuilder
     const float Ringhoffer240Length = .540f;
     const float Ringhoffer2172Length = 1.094f;
     const float MazackaLength = .6242f;
-    const float MugHeight = .220f, MugWidth = .267f;
+    const float MugHeight = .220f, MugWidth = .255f;
     const string SteamTexture = Root + "/Textures/MugSteam.png", SteamMaterial = Root + "/Materials/MugSteam.mat";
 
     // The plugin moves the coffee between these and drinks from the last one.

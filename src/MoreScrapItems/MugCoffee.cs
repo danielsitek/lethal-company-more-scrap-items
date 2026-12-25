@@ -7,7 +7,7 @@ namespace Dan.MoreScrapItems;
 public static class MugCoffee
 {
     public const int FullSips = 5;
-    public const float Radius = .080f;          // of the inside wall and of the coffee disc
+    public const float Radius = .084f;          // of the inside wall and of the coffee disc
     private const float Rim = .107f;            // 3 mm below the real one
     private const float Lip = .109f;            // where the player drinks, the coffee touches the real rim
     private const float Floor = -.088f;         // lowest edge of a tilted surface

@@ -180,6 +180,7 @@ public sealed class CoffeeMugProp : GrippedProp
     {
         Drink();
         base.LateUpdate();
+        SettleInHand();
         float fill = Fill();
         float pour = drinker is null ? 0 : weight * Mathf.SmoothStep(0, 1, Mathf.Min(gestureTime, Duration - gestureTime) / .4f);
         disc.Refresh(fill, pour, Time.deltaTime);
@@ -187,6 +188,15 @@ public sealed class CoffeeMugProp : GrippedProp
         // The HUD shows a collected item as a hologram: an unspawned copy that keeps everything but this component.
         bool shown = IsSpawned && !isPocketed && mainObjectRenderer != null && mainObjectRenderer.enabled;
         steam.Refresh(shown && fill > 0 ? Mathf.Min(1, fill * 10) * (.4f + .6f * fill) : 0, disc.Sunk, Time.deltaTime);
+    }
+
+    // The hand other players see carries its anchor a little differently, and the handle is too thin to hide that.
+    private void SettleInHand()
+    {
+        if (!isHeld || isPocketed || parentObject == null) return;
+        var player = Holder();
+        if (player != null && parentObject == player.serverItemHolder)
+            MugGrip.SettleInThirdPerson(transform, parentObject, itemProperties.positionOffset, itemProperties.rotationOffset);
     }
 
     public override void PocketItem()
