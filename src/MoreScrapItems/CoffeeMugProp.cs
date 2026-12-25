@@ -97,6 +97,8 @@ public sealed class CoffeeMugProp : GrippedProp
     {
         var level = RoundManager.Instance;
         if (!isInShipRoom || scrapPersistedThroughRounds || level == null) return;
+        // Only the host marks scrap from earlier rounds. This list is filled and cleared on every client.
+        if (level.scrapDroppedInShip == null || !level.scrapDroppedInShip.Contains(this)) return;
         level.scrapCollectedInLevel -= drop;
         var round = StartOfRound.Instance;
         var stats = round == null ? null : round.gameStats?.allPlayerStats;
