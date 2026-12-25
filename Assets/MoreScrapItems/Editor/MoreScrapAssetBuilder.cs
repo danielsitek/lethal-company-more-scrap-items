@@ -60,6 +60,14 @@ public static class MoreScrapAssetBuilder
             };
             var paths = itemAssets.Concat(mugVariants).ToArray();
             var report = new List<string>();
+            // Unity can silently omit a failed audio import even when StrictMode returns a bundle.
+            foreach (var path in itemAssets.Where(asset => asset.EndsWith(".wav")))
+            {
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                if (clip == null || clip.samples <= 0)
+                    throw new Exception($"Missing or empty audio clip: {path}. Check the audio import log.");
+                report.Add($"{clip.name} samples={clip.samples} frequency={clip.frequency} channels={clip.channels}");
+            }
             foreach (var path in itemAssets.Where(asset => asset.EndsWith(".prefab")))
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);

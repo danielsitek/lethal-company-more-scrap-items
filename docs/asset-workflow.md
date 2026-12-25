@@ -45,6 +45,7 @@ The second atlas `<ID>Emissive.png` (512 × 512, same UVs) is required for `Ring
 - Keep the empties `LightHeadlight`, `LightHeadlightTarget`, `LightSaloon` and `LightPlatform`.
 - The grip is the one of the 2172: [preview](images/ringhoffer240-grip.jpg).
 - `Create-Ringhoffer240Gong.py` synthesises its gong from partials measured on an [Edinburgh tram gong](https://freesound.org/s/448366/). No recording of a historic Prague tram was found. The other two trams keep `Ringhoffer240Bell.wav`.
+- Keep the short gong in PCM format in Unity. The default Vorbis importer needs `libvorbis64.dll` and can leave the clip out of the bundle if the encoder fails to load. Check both clips in `Builds/MoreScrapItems/asset-validation.txt` after rebuilding.
 - The 240 was released without a saved look, so its item must not set `saveItemVariable`: older saves would then load wrong values. `Ringhoffer240Looks` keeps the look under a separate key in the save file.
 
 ### Ringhoffer 2172 with trailer 1419
