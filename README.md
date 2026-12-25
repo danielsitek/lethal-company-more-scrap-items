@@ -1,6 +1,6 @@
 # More Scrap Items
 
-A Lethal Company mod by **danielsitek**. It adds the QUOTA mug, a picture frame featuring Sírius the dog, and three hand-sized Prague tram models that ring when dropped: Ringhoffer 240, Ringhoffer 2172 with a trailer and working lights, and the lubricating tram "Mazačka" 5572, which turns up in its Christmas decoration in winter.
+A Lethal Company mod by **danielsitek**. It adds the QUOTA mug, a picture frame featuring Sírius the dog, and three hand-sized Prague tram models that ring when dropped: Ringhoffer 240, Ringhoffer 2172 with a trailer and working lights, and the lubricating tram "Mazačka" 5572. In winter, the last two mostly turn up in their Christmas decoration.
 
 | Item | Base value | Spawn weight | Triangles |
 | --- | --- | --- | --- |
@@ -12,7 +12,9 @@ A Lethal Company mod by **danielsitek**. It adds the QUOTA mug, a picture frame 
 
 Each spawned mug shows one of six "ai slop" prints; all players see the same print on a given mug.
 
-The Mazacka is one item with two looks. When one spawns, the host picks the Christmas look with a chance of 95% from November to February and 5% for the rest of the year; the months and both chances are configurable. All players see the same look, and it is kept in the saved game.
+The Ringhoffer 2172 and the Mazacka are single items with two looks. When one spawns, the host picks the Christmas look with a chance of 95% from November to February and 5% for the rest of the year; the months and both chances are configurable for each tram. All players see the same look, and it is kept in the saved game.
+
+![Ringhoffer 2172 in its everyday and Christmas look](docs/images/ringhoffer2172-variants.jpg)
 
 ![Mazacka in its everyday and Christmas look](docs/images/mazacka-variants.jpg)
 
@@ -68,9 +70,9 @@ Follow the [release checklist](docs/release.md) to prepare the binaries, test th
 The configuration file is `BepInEx/config/danielsitek.more-scrap-items.cfg`.
 
 - `[Spawn]`: item spawn weights; 0 disables an item.
-- `[Mazacka]`: `ChristmasChanceInSeason` (95) and `ChristmasChanceOffSeason` (5) in percent, `SeasonFirstMonth` (11) and `SeasonLastMonth` (2). Only the host's settings and date matter.
+- `[Ringhoffer2172]` and `[Mazacka]`: `ChristmasChanceInSeason` (95) and `ChristmasChanceOffSeason` (5) in percent, `SeasonFirstMonth` (11) and `SeasonLastMonth` (2). Only the host's settings and date matter.
 - `[Holding]`: position and rotation relative to the in-game grip; the Ringhoffer 2172 and the Mazacka share a wrist rotation and finger curl.
-- `[Development] SpawnInShipForTesting`: spawns all five items once for the local host, the Mazacka in both looks.
+- `[Development] SpawnInShipForTesting`: spawns all five items once for the local host, the Ringhoffer 2172 and the Mazacka in both looks.
 - `[Development] RunHoldingTest`: automatically tests normal game pickup and drop methods; requires test spawning to be enabled.
 
 Leave the development options disabled during normal play. See the [spawn testing guide](docs/spawn-testing.md) for a short setup procedure and `docs/validation.md` for completed checks and their limitations.

@@ -1,5 +1,19 @@
 # Ověření
 
+## Vánoční podoba soupravy Ringhoffer 2172 — 2026-12-25
+
+### Ověřeno na macOS
+
+- Blender 5.3.1: `Create-Ringhoffer2172.py` vytvořil běžné i vánoční atlasy 512 × 512, obě podoby sdílejí jeden model. Geometrie, rozměry (1,094 × 0,1148 × 0,2273 m) a 3 992 trojúhelníků se nezměnily. Hrana střechy dostala v atlasu vlastní pruh, proto se změnila UV mapa, `.blend`, FBX a běžný atlas. Rendery běžné podoby před a po změně se ze čtyř pohledů liší průměrně nejvýš o 1,4 z 255.
+- Výzdoba byla porovnána s fotkami vozů 2210, 2272 a 1419 z let 2021–2026 ve dne i v noci. Fotka samotného vozu 2172 s touto výzdobou se nenašla, zadní čelo vleku je odhad.
+- `Export-Edited-Model.py --all --validate-only` prošel u všech sedmi modelů.
+- Plugin Release se sestavil bez chyb a varování proti referenčním knihovnám hry v81 z NuGet, s náhradou za MMHOOK. Test nad přeloženou DLL a skutečnou konfigurací BepInEx potvrdil sezónu 11–2 a při 200 000 losech podíl 95,0 % v sezóně a 5,0 % mimo ni. Změna sezóny soupravy neovlivnila Mazačku, šance 0 a 100 dávají vždy stejnou podobu.
+
+### Zbývá ověřit na Windows
+
+- V Unity spustit **Build models and scrap bundle**. Teprve tím vznikne materiál `Ringhoffer2172ChristmasAtlas.mat`, soubory `.meta` nových textur a ikony a nový AssetBundle; commitnout je. Bez nového balíčku se nová DLL nenačte. Změny v `MoreScrapAssetBuilder.cs` zatím neprošly překladem v Unity.
+- Ve hře projít [test úchopu](spawn-testing.md) soupravy v obou podobách a zkontrolovat záři řetězů, ikonu, název ve skenu, shodu u druhého hráče a zachování podoby po uložení hry.
+
 ## Mazačka 5572, běžná a vánoční — 2026-12-24
 
 ### Ověřeno na macOS
