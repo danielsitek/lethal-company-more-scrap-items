@@ -36,6 +36,13 @@ Ověřeno na macOS, **bez Unity a bez hry**:
 - Při zkoušce s náhradními třídami přijala kontrola `ShowsVariant` pro síťové ID 37 třetí obrázek rámečku na šířku. Odmítla první obrázek, vypnutý renderer, neaktivní objekt a chybějící komponentu `MaterialVariant`.
 - Obě nová sestavení přes `Build-Mod.ps1` vytvořila shodné DLL a AssetBundle a oba ZIPy prošly validací. V Lethal Company v81 prošlo všech 12 stavů tří rámečků včetně kontroly konkrétního materiálu. Po připojení druhého klienta během držení rámečku na šířku se shodovalo všech deset předmětů. Hostitel stejně jako při testech PR #8 zaznamenal varování Netcode o chybějícím `OnSpawn` pro klíč 0. Testované předměty měly ID 36 až 45.
 
+### Pozadí obrazu Lorda Síriuse
+
+- Na macOS se po domalování pozadí a posunu postavy o 30 px doleva přegenerovaly atlasy, ikona a oba soubory `.blend`. Meshe a FBX zůstaly beze změny a všech jedenáct modelů prošlo `Export-Edited-Model.py --all --validate-only`.
+- Na Windows sestavil `Build-Mod.ps1` v Unity 2022.3.9f1 nový AssetBundle (11 486 965 bajtů). Unity nezměnilo žádné soubory v `Assets/`. Plugin se přeložil bez chyb a varování a ZIP 0.1.0 prošel kontrolou `Validate-Release.py`.
+- V Lethal Company v81 při rozlišení 1 920 × 1 080 px bylo v ruce i po odložení vidět souvislé pozadí bez zrcadlených částí nad hlavou a u levého okraje. Inventář při obou zvednutích zobrazil ikonu `LordSiriusIcon`. Všechny čtyři kontroly `FRAME_STATE` potvrdily `valid=True` a materiál `LordSiriusVariant1`. Po obou odloženích hlásil `FRAME_FLOOR` mezeru 0,0000 m.
+- Test běžel při 2,5násobné rychlosti hry na samostatné pozici v kopii profilu `MoreScrapItems-Dev`. Po instalaci se DLL a AssetBundle ve vývojovém profilu shodovaly se ZIPem. Vývojové testy zůstaly vypnuté. Po obnovení obecných dat hry se kontrolní součty obou souborů i všech tří původních pozic shodovaly se zálohou.
+
 ## Ringhoffer 240: nový model, vánoční podoba a světla — 2026-12-25
 
 Ověřeno na macOS, bez Unity a bez hry:

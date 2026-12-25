@@ -152,6 +152,7 @@ One script generates all six `.blend` files, the atlases and the icons. **It ove
 ```
 
 - **To swap a picture**, replace its PNG in `Art/Source/SiriusFrames` and run the first command with `--textures-only`. Meshes and FBX stay as they are. Landscape pictures are 1536 × 1024, the others 1152 × 1536; the Lord is masked by an oval inscribed in his picture.
+- `Art/Source/SiriusFrames/LordSiriusFull.png` is the full Lord Sírius painting (1086 × 1628), including the lower part that the frame crops off. `LordSirius1.png` is its top 1086 × 1448 pixels scaled to 1152 × 1536. The generator does not read the full painting.
 - To preview a different set of pictures, add `--pictures <directory>` and optionally `--id MoonFrame` to the first command. Each run writes to a new `Builds/SiriusPreview-*` directory. With `--textures-only`, it repacks copies of the saved models there.
 - To add a picture, also raise the counts in `Create-SiriusFrames.py` and in `FrameVariantCount` in `MoreScrapAssetBuilder.cs`. The plugin finds the materials by name.
 - The generator copies picture 1 to the default atlas. The Unity builder shares that texture between the default and first variant materials while both PNGs are byte-identical.
