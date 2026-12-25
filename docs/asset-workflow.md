@@ -10,7 +10,8 @@
 
 | Atlas filename prefix | Textures | Storage |
 | --- | --- | --- |
-| `QuotaMug`, `MoonFrame` | `BaseColor.png` | External PNG and packed copy |
+| `QuotaMug`, `MoonFrame`, `SiriusUpright`, `LordSirius` | `BaseColor.png` | External PNG and packed copy |
+| `QuotaMugVariant<n>`, `<frame ID>Variant<n>` | `BaseColor.png` | External PNGs only |
 | `Ringhoffer240`, `Ringhoffer2172`, `Mazacka`, `MazackaChristmas` | `BaseColor.png`, `Emissive.png` | External PNGs and packed copies |
 | `Ringhoffer240Christmas`, `Ringhoffer2172Christmas` | `BaseColor.png`, `Emissive.png` | External PNGs only |
 
@@ -20,7 +21,7 @@ For an edited mug, run from the project root:
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python scripts/Export-Edited-Model.py -- --project-root . --model QuotaMug
 ```
 
-For the trams, use `--model Ringhoffer240`, `Ringhoffer2172`, `Mazacka` or `MazackaChristmas`. The script accepts the ID of any `Art/<ID>.blend`, and `--all` exports every model in turn. The two frame models `MoonFrame` and `MoonFramePlaced` share an atlas. Use `--all --validate-only` to check the sources without writing any FBX.
+For the trams, use `--model Ringhoffer240`, `Ringhoffer2172`, `Mazacka` or `MazackaChristmas`. The script accepts the ID of any `Art/<ID>.blend`, and `--all` exports every model in turn. Each frame `<ID>` shares its atlas with `<ID>Placed`. Use `--all --validate-only` to check the sources without writing any FBX.
 
 Keep one visible, selectable mesh per item, except for the two cars of the 2172 set and the decoration of the 240. Each mesh needs one UV map and all parts must share one material. The exporter checks these requirements, the packed and external textures, and the dimensions needed for the in-game grip. If you change the dimensions on purpose, first check the grip and collision, then use `--allow-bounds-change`. The script writes only the **FBX**. Save changed PNGs and the icon separately. After exporting, build the Unity bundle and the installation ZIP.
 
@@ -101,7 +102,7 @@ The same two steps generate and export the lubricating tram. **Skip the first co
 - Keep the empties `LightHeadlight`, `LightHeadlightTarget`, `LightSaloon` and `LightCargo`. The cargo light is a work lamp behind the cab on the everyday tram and the golden glow of the skyline on the Christmas one.
 - The plugin puts both prefabs into one item and shows one of them (`MazackaProp`). The grip is the one of the 2172, held between the bogies: [preview](images/mazacka-grip.jpg).
 
-`Optimize-Models.py` uses the original files in `Art/Source` and overwrites the optimized mug and frame `.blend` files; do not run it after manual edits. For manual tram changes, use only `Export-Edited-Model.py`.
+`Optimize-Models.py` uses the original file in `Art/Source` and overwrites the optimized mug `.blend`; do not run it after manual edits. For manual tram changes, use only `Export-Edited-Model.py`.
 
 ## Mug print variants
 
@@ -130,29 +131,44 @@ The script creates `Assets/MoreScrapItems/Models/QuotaMugIcon.png` (512 × 512) 
 | Model | Original triangles | Optimized | Renderers | Materials |
 | --- | ---: | ---: | ---: | ---: |
 | QuotaMug | 2,892 | 604 | 4 → 1 | 1 |
-| MoonFrame (held) | 1,868 | 40 | 19 → 1 | 1 |
 
-The mug has a profile with 24 circumferential segments and a simplified handle. The label plate is removed; QUOTA is mapped with cylindrical UVs directly onto the mug body. The frame has a continuous, sharp-edged border without bevels. Sirius's portrait, the pins, and the miter joints are in the texture. The width, height, and origin of the held models are preserved; the frame lost roughly 1 mm of protruding pins.
+The mug has a profile with 24 circumferential segments and a simplified handle. The label plate is removed; QUOTA is mapped with cylindrical UVs directly onto the mug body. The width, height, and origin of the held model are preserved.
 
-Both models have one UV map, one mesh, and one HDRP/Lit material. The builder uses a 512 × 512 atlas with sRGB, BC7 for Windows, mipmaps, and Clamp, and disables the CPU copies (Read/Write) of the texture and mesh. Materials are single-sided; the front picture and the mug body have outward-facing normals. This reduces geometry and the renderer count; any change in FPS or total memory use has not been measured. With mipmaps, the two textures take roughly 683 KiB combined, excluding overhead. The placed frame variant adds no extra texture or material.
+The model has one UV map, one mesh, and one HDRP/Lit material. The builder uses a 512 × 512 atlas with sRGB, BC7 for Windows, mipmaps, and Clamp, and disables the CPU copies (Read/Write) of the texture and mesh. Materials are single-sided; the mug body has outward-facing normals. This reduces geometry and the renderer count; any change in FPS or total memory use has not been measured. With mipmaps, one 512 × 512 atlas takes roughly 341 KiB and one 1024 × 1024 frame atlas 1.33 MiB, excluding overhead.
 
-## Two frame poses
+## Sírius frames
 
-`MoonFrame.blend` is an upright model with a folded stand, used while held. `MoonFramePlaced.blend` is tilted 15° backward with an open stand, used when placed; it also has 40 triangles. Both use `MoonFrameBaseColor.png` and `MoonFrameAtlas.mat`. To change the picture, edit the shared atlas. To change the frame itself, edit both meshes or their shared function in the exporter.
+| Item ID | Shape | Pictures | Triangles per pose |
+| --- | --- | ---: | ---: |
+| `MoonFrame` | Landscape, carved walnut | 3 | 830 |
+| `SiriusUpright` | Upright, green lacquer | 3 | 798 |
+| `LordSirius` | Oval, antique gold | 1 | 1,770 |
 
-The Sirius cut-out is in `Art/Source/SiriusPortrait.png`. When regenerating the models, `Optimize-Models.py` places it in the atlas's picture area. To recreate the cut-out from the original photo, use `scripts/Set-SiriusPortrait.py` with Python, Pillow, and NumPy. After editing the atlas by hand, run `scripts/Pack-MoonFrameAtlas.py` in Blender so both `.blend` files contain the same texture.
+One script generates all six `.blend` files, the atlases and the icons. **It overwrites manual edits.** Export the FBX of each changed model afterwards.
 
-The Unity builder creates a third native prefab, `MoonFramePlaced`. The plugin adds `FramePresentation` only at runtime and, in a single MeshFilter, switches the mesh based on the game states `isHeld`, `isPocketed`, and `isHeldByEnemy`. Only one variant is ever rendered. The collider and scan box dimensions change at the same time. The in-game resting rotation is zero; the tilt is built into the geometry, and both bottom contact edges sit at the same height. Update the DLL and AssetBundle together.
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python scripts/Create-SiriusFrames.py -- --project-root .
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python scripts/Export-Edited-Model.py -- --project-root . --model MoonFrame
+```
+
+- **To swap a picture**, replace its PNG in `Art/Source/SiriusFrames` and run the first command with `--textures-only`. Meshes and FBX stay as they are. Landscape pictures are 1536 × 1024, the others 1152 × 1536; the Lord is masked by an oval inscribed in his picture.
+- To add a picture, also raise the counts in `Create-SiriusFrames.py` and in `VariantCount` in `MoreScrapAssetBuilder.cs`. The plugin finds the materials by name.
+- `MaterialVariant` picks the picture from `NetworkObjectId`, as for the mug. Frames must not set `saveItemVariable`, because `MoonFrame` was released without it.
+- Frame atlases are 1024 × 1024; all other items keep 512 × 512. Relief shading, gilding and wear are painted into the base color.
+- The photos keep the real dog; only the surroundings were cleaned and blurred. The striped socks, the gouache and Lord Sírius were painted by an image model from photos.
+- Keep the outer size, and keep the lower side rails plain, because the thumb rests there. The poses are in `FrameGrip.cs`: [preview](images/sirius-frames-grip.jpg).
+
+`<ID>.blend` is upright with a folded stand and is used while held. `<ID>Placed.blend` is tilted 15° backward with an open stand and is used when placed. At runtime, `FramePresentation` switches the mesh in a single MeshFilter based on the game states `isHeld`, `isPocketed`, and `isHeldByEnemy`. The collider and scan box dimensions change at the same time. The in-game resting rotation is zero; the tilt is built into the geometry, and both bottom contact edges sit at the same height. Update the DLL and AssetBundle together.
 
 ## Regenerating from the original sources
 
-The original models remain in `Art/Source`. To change the text label or the geometric picture, edit these sources and run the exporter:
+The original mug remains in `Art/Source`. To change its text label, edit it and run the exporter:
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python scripts/Optimize-Models.py -- --project-root .
 ```
 
-The exporter recreates `Art/QuotaMug.blend`, `Art/MoonFrame.blend`, `Art/MoonFramePlaced.blend`, the FBX files, atlases, and `Art/optimization-report.json`. It overwrites manual changes to these derived files. It generates textures by orthographically rendering the original label and picture without lights or shadows. They are not photographs of a lit model. The editable Blender models contain packed textures and paths relative to the repository.
+The exporter recreates `Art/QuotaMug.blend`, its FBX and atlas, and the mug entry in `Art/optimization-report.json`. It overwrites manual changes to these derived files. It generates the texture by orthographically rendering the original label without lights or shadows. They are not photographs of a lit model. The editable Blender models contain packed textures and paths relative to the repository.
 
 After changing a model's complexity, adjust the profile or the decimation ratio in the exporter and rebuild in Unity. The resulting counts and dimensions are in `Builds/MoreScrapItems/asset-validation.txt`. The builder also verifies UVs, one renderer per part, one shared material, and a texture with mipmaps.
 

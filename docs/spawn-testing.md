@@ -2,8 +2,9 @@
 
 - V r2modman otevři profil **MoreScrapItems-Dev** a soubor `BepInEx/config/danielsitek.more-scrap-items.cfg`.
 - V části `[Development]` nastav `SpawnInShipForTesting = true` a `RunHoldingTest = false`.
-- Spusť hru přes **Start modded** a zvol **LAN → Host → Local-only**. Použij prázdnou testovací pozici. Po několika sekundách se všech pět předmětů objeví u postavy, každá tramvaj dvakrát: v běžné i vánoční podobě. Celkem jde o osm objektů.
+- Spusť hru přes **Start modded** a zvol **LAN → Host → Local-only**. Použij prázdnou testovací pozici. Po několika sekundách se všech sedm předmětů objeví u postavy, každá tramvaj dvakrát: v běžné i vánoční podobě. Celkem jde o deset objektů.
 - V `BepInEx/LogOutput.log` zkontroluj pro každý předmět záznamy `TEST_SPAWN_COMPLETE` a `TEST_SCAN_NODE`. Druhý záznam potvrzuje, že zásah na vrstvě `ScanNode` vede ke správnému názvu a hodnotě. Pro kontrolu popisků ve hře odstup několik metrů, podívej se na předměty a stiskni pravé tlačítko myši.
+- U tří rámečků zkontroluj `TEST_FRAME_VARIANT` s `valid=True`. Záznam uvádí materiál zobrazeného obrázku.
 - Hlášení `Ship save and late-join searches cannot find` znamená, že hra předmět při ukládání a připojení dalšího hráče nenajde. Zkontroluj, zda instance nezdědila příznak `HideAndDontSave` z LethalLib.
 
 ## Automatický test úchopu
@@ -26,6 +27,10 @@ U každé tramvaje zkontroluj čtyři stavy pro `Normal` a pak stejné čtyři p
 `TRAM_FLOOR` měří výšku ve středu celé soupravy. Po testu ještě zvedni jiný předmět a zkontroluj, že ruka používá běžnou herní animaci.
 
 Při ručním testu přepni několikrát přímo mezi dvěma soupravami. Paže se nesmí s každým přepnutím posunout dál. V multiplayeru se připoj až ve chvíli, kdy druhý hráč drží soupravu. Zkontroluj, že jeho ruka podpírá motorový vůz už před prvním přepnutím slotu.
+
+### Rámečky
+
+Nastav `HoldingTestItem` postupně na `MoonFrame`, `SiriusUpright` a `LordSirius`. Porovnej úchop s [náhledem z Blenderu](images/sirius-frames-grip.jpg): palec leží vpředu na liště, prsty jsou za rámem, obrázek je vzpřímený a nezakrývá zaměřovač. Záznamy `FRAME_STATE` mají mít `valid=True` při držení (`grip=True`) i po odložení (`grip=False`) a `FRAME_FLOOR` nulovou mezeru. Pozici ladí klíče `<ID>GripPosition` a `<ID>GripRotation`. Pohled zvenku zkontroluj u druhého hráče.
 
 ## Podoba tramvají podle období
 

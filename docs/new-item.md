@@ -23,7 +23,7 @@ V `Assets/MoreScrapItems/Editor/MoreScrapAssetBuilder.cs`:
 
 ## 3. Zaregistruj předmět
 
-V `src/MoreScrapItems/Plugin.cs` přidej v `Awake` četnost a volání `Register` s unikátním `itemId`, názvem, cenou a váhou. V `Register` nastav vlastní úchop, polohu po odložení a další vlastnosti; současný kód jinak novému ID přidělí některé hodnoty rámečku. Pro jiný vzhled po odložení doplň variantu podle `MoonFrame`.
+V `src/MoreScrapItems/Plugin.cs` přidej v `Awake` četnost a volání `Register` s unikátním `itemId`, názvem, cenou a váhou. V `Register` nastav vlastní úchop, polohu po odložení a další vlastnosti; bez polohy v ruce plugin u nového ID skončí chybou. Pro jiný vzhled po odložení doplň variantu podle `MoonFrame`.
 
 ## 4. Sestav a ověř
 

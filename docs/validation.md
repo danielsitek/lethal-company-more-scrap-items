@@ -1,5 +1,16 @@
 # Ověření
 
+## Rámečky se Síriem: tři tvary, sedm obrázků a nový úchop — 2026-12-25
+
+Ověřeno na macOS, **bez Unity a bez hry**:
+
+- Blender 5.3.1: `Create-SiriusFrames.py` vytvořil tři rámečky, každý ve dvou polohách (830, 798 a 1 770 trojúhelníků). `Export-Edited-Model.py --all --validate-only` prošel u všech jedenácti modelů. Zpětný import šesti FBX potvrdil rozměry, UV, normály a uzavřené meshe bez odvrácených ploch. Geometrie, UV a pixely atlasu hrnku zůstaly po oddělení rámečků z `Optimize-Models.py` stejné.
+- Fotky ukazují skutečného psa, upravené je jen okolí a jas srsti. `MoonFrame1` vychází z výřezu 366 × 254 px, takže je měkčí než ostatní. Dvě malby a Lord Sírius jsou vygenerované podle fotek a porovnané s nimi.
+- Úchop byl navržen na stejné kopii rigu jako u tramvají ([náhled](images/sirius-frames-grip.jpg)). Ruka nezakrývá obrázek a proniká do rámu nejvýš o 3,5 mm. Rámeček nezasahuje do středu obrazovky při poměru 16:9 a svislém zorném úhlu 66°. Měřítko ruky v první osobě a postoj postavy jsou odhad. Ostatní hráči vidí rámeček ve výšce obličeje; rámeček na šířku ho zepředu z velké části zakrývá.
+- Plugin se přeložil bez chyb a varování proti referenčním knihovnám hry v81, s náhradou za MMHOOK. Unity builder prošel jen typovou kontrolou proti náhradám. Hodnoty úchopu tramvají zůstaly stejné.
+
+Zbývá na Windows: sestavit AssetBundle a commitnout nové `.meta` a materiály. FBX nových rámečků musí importovat normály stejně jako `MoonFrame.fbx`. Ve hře ověřit [test úchopu](spawn-testing.md#rámečky) všech tří rámečků, pohled druhého hráče, shodu obrázků u dvou klientů, přechod mezi rámečkem a tramvají a načtení starší uložené hry. `release-inputs/` zatím obsahuje starou verzi.
+
 ## Ringhoffer 240: nový model, vánoční podoba a světla — 2026-12-25
 
 Ověřeno na macOS, bez Unity a bez hry:
