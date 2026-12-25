@@ -12,4 +12,13 @@ Start with [README.md](README.md) for the project layout, setup, builds, and rel
 
 Keep Unity `.meta` files with their assets. Do not commit local game libraries, caches, or builds. After changing models or textures, rebuild the AssetBundle in Unity. Before tagging a release, rerun `Prepare-Release.ps1` and commit the updated `release-inputs/` alongside the sources. Do not create a release tag unless requested.
 
-After a pull request is merged, update local `main`, check that the branch is fully contained in `origin/main`, and delete it both locally and on GitHub. Point any links to the branch in the pull request description to `main` first. Do not delete a branch whose pull request was closed without merging.
+## Merging and cleaning up branches
+
+Preserve branch history with a merge commit. Use `git merge --no-ff` for local merges and **Create a merge commit** on GitHub. Only squash or rebase when explicitly requested.
+
+Keep the branch if the pull request was closed without merging. Once GitHub confirms a merge, clean up the feature branch as follows.
+
+1. While still on the feature branch, run `git fetch origin main:main` to update local `main` to the existing GitHub merge commit. If local `main` has diverged, stop and inspect the local commits before continuing.
+2. Switch to `main` and run `git fetch origin --prune` to refresh remote branch references. For each existing feature branch tip (local and remote), check that `git merge-base --is-ancestor <tip> origin/main` succeeds. Keep any branch with unmerged commits.
+3. Update links in the pull request description that point to the feature branch to use `main`.
+4. Delete the merged feature branch locally and on GitHub if it still exists.
