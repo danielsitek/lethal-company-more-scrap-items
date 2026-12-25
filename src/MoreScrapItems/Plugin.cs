@@ -74,6 +74,7 @@ public sealed class Plugin : BaseUnityPlugin
         Register("LordSirius", "Lord Sírius", 71007, 220, 400, 1.06f, lordRarity.Value);
         HeadLean.Track();
         DropHeight.Track();
+        On.RoundManager.SpawnScrapInLevel += FloorPlacement.SpawnScrap;
         On.RoundManager.DespawnPropsAtEndOfRound += CoffeeMugProp.EndRound;
         On.StartOfRound.SyncShipUnlockablesClientRpc += ShipScrapValues.Sync;
         Logger.LogInfo($"More Scrap Items {Version} registered: {string.Join(", ", registered.Select(item => item.itemName))}.");
@@ -436,12 +437,14 @@ public sealed class Plugin : BaseUnityPlugin
                 if (!HoldingMug(playerController, mug)) yield break;
             }
             if (playerController.currentlyHeldObjectServer != prop) yield break;
+            var dropper = playerController.transform.position;
             playerController.DiscardHeldObject();
             yield return new WaitForSeconds(.7f);
             if (IsTram(prop.itemProperties.name))
                 Logger.LogInfo($"TRAM_DROP_AUDIO clip={prop.itemProperties.dropSFX?.name}; playing={prop.GetComponent<AudioSource>().isPlaying}");
             yield return new WaitForSeconds(1.3f);
             Logger.LogInfo($"DROP_TEST {TitleOf(prop)}: released={!prop.isHeld && prop.parentObject == null}");
+            LogDropFacing(prop, dropper);
             LogFrameState(prop, "placed");
             LogTramState(prop, "placed", requestedLook);
             if (prop is CoffeeMugProp || IsTram(prop.itemProperties.name))
@@ -469,14 +472,24 @@ public sealed class Plugin : BaseUnityPlugin
                 Logger.LogInfo($"REGRAB_TEST {TitleOf(prop)}: held={prop.isHeld && playerController.currentlyHeldObjectServer == prop}");
                 LogFrameState(prop, "held");
                 yield return new WaitForSeconds(8);
+                dropper = playerController.transform.position;
                 playerController.DiscardHeldObject();
                 yield return new WaitForSeconds(2);
+                LogDropFacing(prop, dropper);
                 LogFrameState(prop, "placed");
             }
         }
     }
 
     private static string TitleOf(PhysicsProp prop) => prop is SeasonalTramProp tram ? tram.Title : prop.itemProperties.itemName;
+
+    private void LogDropFacing(PhysicsProp prop, Vector3 dropper)
+    {
+        if (prop is not (FrameProp or LitTramProp)) return;
+        var direction = Vector3.ProjectOnPlane(dropper - prop.transform.position, Vector3.up);
+        float angle = Vector3.Angle(prop.transform.forward, direction);
+        Logger.LogInfo($"DROP_FACING {TitleOf(prop)}: angle={angle:F1}; upright={Vector3.Dot(prop.transform.up, Vector3.up) > .999f}");
+    }
 
     private static bool ScanRayHitsNode(ScanNodeProperties node)
     {

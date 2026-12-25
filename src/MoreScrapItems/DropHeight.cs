@@ -34,8 +34,13 @@ internal static class DropHeight
 
     private static Vector3 GetItemFloorPosition(On.GrabbableObject.orig_GetItemFloorPosition original, GrabbableObject self, Vector3 start)
     {
-        using var offset = new DropOffset(self);
-        return original(self, start);
+        Vector3 target;
+        using (new DropOffset(self)) target = original(self, start);
+        // A ray from the right hand can leave a picture more than 20 degrees off centre.
+        // Only adjust ordinary drops. Keep explicit origins (e.g. looking straight down).
+        if (start == Vector3.zero && self is GrippedProp prop && prop.isHeld && prop.playerHeldBy != null)
+            return FloorPlacement.CenterDrop(prop, prop.playerHeldBy.transform, target);
+        return target;
     }
 
     private static Unity.Netcode.NetworkObject GetPhysicsRegionOfDroppedObject(
