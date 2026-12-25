@@ -16,7 +16,7 @@ public struct MugPose
 // the mug tilts and turns. The hand follows from the grip, so the rim cannot slide off the lips.
 public static class MugMotion
 {
-    public const float SipDuration = 2.6f, SipMoment = .94f, SipEnd = 1.6f;
+    public const float SipDuration = 2.65f, SipMoment = .94f, SipEnd = 1.6f;
     public const float EmptyDuration = 3.75f, EmptyMoment = 1;
 
     // The game's one-handed pose, needed to turn mug keys into hand offsets.
@@ -48,18 +48,18 @@ public static class MugMotion
     private static readonly Vector3 MaskMouth = new(0, .05f, .212f);
 
     // Third person: where the elbow points while the arm is raised, in the player's root space.
-    public static readonly Vector3 ElbowHint = new(.9f, -1, -.25f);
+    public static readonly Vector3 ElbowHint = new(.65f, -1, -.3f);
 
     private static readonly Path SipLip = new(
         (0, RestLip), (.2f, RestLip + new Vector3(.008f, -.016f, .012f)), (.53f, Vector3.Lerp(RestLip, Mouth, .55f) + new Vector3(.012f, -.03f, .02f)),
-        (.84f, Mouth), (1.72f, Mouth), (2.04f, Vector3.Lerp(RestLip, Mouth, .5f) + new Vector3(.01f, -.035f, .02f)),
-        (2.42f, RestLip + new Vector3(0, -.007f, -.003f)), (SipDuration, RestLip));
-    private static readonly Track SipTurn = new((0, 0), (.2f, 0), (.8f, 1), (1.7f, 1), (2.35f, 0), (SipDuration, 0));
-    // Weight of the tilt that brings the coffee to the rim.
-    private static readonly Track SipPour = new((0, 0), (.42f, .05f), (.8f, .7f), (SipMoment, 1), (SipEnd, 1), (1.76f, .5f), (2, .08f), (2.25f, 0), (SipDuration, 0));
+        (.84f, Mouth), (1.84f, Mouth), (2.14f, Vector3.Lerp(RestLip, Mouth, .5f) + new Vector3(.01f, -.035f, .02f)),
+        (2.49f, RestLip + new Vector3(0, -.007f, -.003f)), (SipDuration, RestLip));
+    private static readonly Track SipTurn = new((0, 0), (.2f, 0), (.8f, 1), (1.82f, 1), (2.42f, 0), (SipDuration, 0));
+    // Weight of the tilt that brings the coffee to the rim. The mug is level again before it leaves the mouth.
+    private static readonly Track SipPour = new((0, 0), (.42f, .05f), (.8f, .7f), (SipMoment, 1), (SipEnd, 1), (1.85f, .15f), (2.02f, 0), (SipDuration, 0));
     private static readonly Track SipDrain = new((0, 0), (SipMoment, 0), (SipEnd, 1), (SipDuration, 1));
     private static readonly Track SipHead = new((0, 0), (.3f, -.08f), (.6f, 0), (1.1f, .93f), (1.58f, 1), (2.2f, -.05f), (SipDuration, 0));
-    private static readonly Track SipReach = new((0, 0), (.12f, 0), (.82f, 1), (1.74f, 1), (2.52f, 0), (SipDuration, 0));
+    private static readonly Track SipReach = new((0, 0), (.12f, 0), (.82f, 1), (1.85f, 1), (2.58f, 0), (SipDuration, 0));
 
     // Close enough to look down to the bottom of the mug.
     private static readonly Vector3 LookLip = new(-.005f, -.135f, .215f);
