@@ -1,5 +1,24 @@
 # Ověření
 
+## Plecháček s kávou: nový model, pití a sedm vzhledů — 2026-12-25
+
+Ověřeno na macOS, **bez Unity a bez hry**:
+
+- Blender 5.3.1: `Create-QuotaMug.py` vytvořil plecháček (1 332 trojúhelníků) s hladinou kávy (84), osm atlasů 1024 × 1024 a ikonu. `Export-Edited-Model.py --all --validate-only` prošel u všech jedenácti modelů. Zpětný import FBX odpovídá zdroji v poloze, UV i normálách. V renderech ze 12 směrů nejsou vidět odvrácené plochy. Texty na všech sedmi potiscích byly zkontrolovány zrakem.
+- Úchop a obě gesta byly navrženy na kopii rigu ([náhled](images/quota-mug-grip.jpg)). Prsty pronikají do ucha nejvýš o 1 mm. Hrnek zůstává při pití alespoň 9,6 cm před kamerou. Měřítko ruky v první osobě a poloha kamery jsou odhad.
+- Hladina kávy byla porovnána s exportovaným modelem v 303 936 polohách. Nikde nevzniká mezera u stěny a káva neproniká ven.
+- Plugin se přeložil bez chyb a varování proti referenčním knihovnám hry v81. Unity builder prošel jen typovou kontrolou proti náhradám.
+- S náhradními třídami hry prošlo 115 kontrol. Pokrývají cenu a doušky, přerušená gesta, pozdní připojení, ukládání, výšku na podlaze a součet sebraného šrotu. Scénář o 22 krocích a 150 náhodných her potvrdily, že se hrnek po odložení, předání jinému hráči, smrti ani pozdním připojení znovu nenaplní.
+- Zvuky byly zkontrolovány jen podle průběhu, spektra a hlasitosti. Nikdo je zatím neposlouchal.
+
+Zbývá ověřit na Windows a ve hře:
+
+- Sestavení přes `Build-Mod.ps1` a vytvořené soubory `.meta`, materiály a prefab. Zdrojové textury `MugSteam.png` a `QuotaMugVariant7BaseColor.png` zatím `.meta` nemají.
+- [Test hrnku](spawn-testing.md#hrnek-s-kávou) se dvěma hráči.
+- Metody `RoundManager.CollectNewScrapForThisRound` a `StartOfRound.EndOfGame` v knihovně v81. Seznam `scrapDroppedInShip` se má plnit a na konci kola mazat u všech hráčů. Referenční knihovny těla metod neobsahují. Na hladinu a cenu hrnku to nemá vliv, jen na součet sebraného šrotu.
+
+Známé omezení: pokud v uložené hře chybí údaj o doušcích nebo nesouhlasí počet hrnků, načtou se všechny plné a s uloženou cenou. Stane se to třeba po uložení ve verzi modu bez kávy.
+
 ## Rámečky se Síriem: tři tvary, sedm obrázků a nový úchop — 2026-12-25
 
 Ověřeno na macOS, **bez Unity a bez hry**:

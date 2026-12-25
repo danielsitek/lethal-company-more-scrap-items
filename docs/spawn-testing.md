@@ -44,7 +44,8 @@ Nastav `HoldingTestItem` na `QuotaMug`. Test hrnek 45 sekund drží, pak z něj 
 2. Při pití sleduj, zda okraj hrnku dosedne k ústům, kamera ho neořízne, hledí helmy se naklání s pohledem a káva neprosakuje stěnou. Pára má být jemná a ve tmě nesmí svítit.
 3. Během pití otevři nabídku, zkus přepnout slot a hrnek odložit. Po skončení gesta musí jít přepínat i odkládat a pohled musí být rovný. Totéž zkontroluj po smrti nebo teleportaci uprostřed doušku.
 4. Připoj druhého hráče. Musí vidět gesto, slyšet srkání a mít stejnou hladinu i cenu. Pak ho připoj až ve chvíli, kdy je hrnek napůl vypitý.
-5. Ulož loď s plným, napůl vypitým a prázdným hrnkem a s vozem 240 ve vánoční podobě. Po načtení se nesmí změnit hladina, cena ani podoba vozu. Hrnek z pozice uložené ve verzi 0.1.0 má být plný a mít původní cenu.
+5. Upij, polož hrnek a nech ho zvednout druhého hráče. Hladina a cena se nesmí změnit. Upij z hrnku přineseného v předchozím kole a zkontroluj, že se u žádného hráče nezměnil součet sebraného šrotu.
+6. Ulož loď s plným, napůl vypitým a prázdným hrnkem a s vozem 240 ve vánoční podobě. Po načtení se nesmí změnit hladina, cena ani podoba vozu. Hrnek z pozice uložené ve verzi 0.1.0 má být plný a mít původní cenu.
 
 ## Podoba tramvají podle období
 
