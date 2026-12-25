@@ -30,16 +30,18 @@ public static class MugMotion
     private static readonly Vector3 Lip = new(0, .108f, .09f);      // MouthPoint in the model
     private const float InnerRadius = .08f, InsideBottom = -.092f, FullLevel = .08f, LevelStep = .032f;
 
-    private static readonly Quaternion ItemInHand = Quaternion.Euler(MugGrip.ItemRotation);
     private static readonly Quaternion HoldingHand = AnimatedHand * Quaternion.Euler(MugGrip.Hand.HandRotation);
-    private static readonly Vector3 LipFromHand = LocalHolder + LocalHolderRotation * (MugGrip.ItemPosition + ItemInHand * Lip);
-    private static readonly Vector3 ServerLipFromHand = ServerHolder + ServerHolderRotation * (MugGrip.ItemPosition + ItemInHand * Lip);
-    private static readonly Quaternion HandFromMug = Quaternion.Inverse(ServerHolderRotation * ItemInHand);
-    private static readonly Vector3 RestLip = AnimatedHandPosition + MugGrip.Hand.ArmOffset + HoldingHand * LipFromHand;
+    private static readonly Quaternion DesignedItem = Quaternion.Euler(MugGrip.ItemRotation);
+
+    // How the mug sits in the hand. The settings can change it, so all of this follows from SetHold.
+    private static Vector3 itemPosition, itemRotation;
+    private static Vector3 lipFromHand, serverLipFromHand, restLip;
+    private static Quaternion handFromMug;
+    private static Quaternion? straighten;      // from the mug as held to the mug as designed, in camera space
 
     // The resting mug leans towards the camera a little and is not quite turned to it.
     private const float RestLean = 2.5f;
-    private static readonly Vector3 RestFacing = HoldingHand * LocalHolderRotation * ItemInHand * Vector3.forward;
+    private static readonly Vector3 RestFacing = HoldingHand * LocalHolderRotation * DesignedItem * Vector3.forward;
     private static readonly float TurnToMouth = Mathf.DeltaAngle(Mathf.Atan2(RestFacing.x, RestFacing.z) * Mathf.Rad2Deg, 180);
 
     // First person, camera space. The mouth is higher than a real one, or the coffee would be out of view.
@@ -50,10 +52,7 @@ public static class MugMotion
     // Third person: where the elbow points while the arm is raised, in the player's root space.
     public static readonly Vector3 ElbowHint = new(.65f, -1, -.3f);
 
-    private static readonly Path SipLip = new(
-        (0, RestLip), (.2f, RestLip + new Vector3(.008f, -.016f, .012f)), (.53f, Vector3.Lerp(RestLip, Mouth, .55f) + new Vector3(.012f, -.03f, .02f)),
-        (.84f, Mouth), (1.84f, Mouth), (2.14f, Vector3.Lerp(RestLip, Mouth, .5f) + new Vector3(.01f, -.035f, .02f)),
-        (2.49f, RestLip + new Vector3(0, -.007f, -.003f)), (SipDuration, RestLip));
+    private static Path sipLip = null!;
     private static readonly Track SipTurn = new((0, 0), (.2f, 0), (.8f, 1), (1.82f, 1), (2.42f, 0), (SipDuration, 0));
     // Weight of the tilt that brings the coffee to the rim. The mug is level again before it leaves the mouth.
     private static readonly Track SipPour = new((0, 0), (.42f, .05f), (.8f, .7f), (SipMoment, 1), (SipEnd, 1), (1.85f, .15f), (2.02f, 0), (SipDuration, 0));
@@ -63,10 +62,7 @@ public static class MugMotion
 
     // Close enough to look down to the bottom of the mug.
     private static readonly Vector3 LookLip = new(-.005f, -.135f, .215f);
-    private static readonly Path EmptyLip = new(
-        (0, RestLip), (.2f, RestLip + new Vector3(.008f, -.016f, .012f)), (.53f, Vector3.Lerp(RestLip, Mouth, .55f) + new Vector3(.012f, -.03f, .02f)),
-        (.84f, Mouth), (1.98f, Mouth), (2.4f, LookLip), (3.02f, LookLip + new Vector3(0, -.004f, .006f)),
-        (3.52f, RestLip + new Vector3(0, -.007f, 0)), (EmptyDuration, RestLip));
+    private static Path emptyLip = null!;
     private static readonly Track EmptyTurn = new((0, 0), (.2f, 0), (.8f, 1), (3, 1), (3.5f, 0), (EmptyDuration, 0));
     // Nothing comes, so it waits, taps twice for the last drop and then looks inside.
     private static readonly Track EmptyTilt = new((0, 0), (.42f, 3), (.8f, 38), (1.08f, 66), (1.35f, 74), (1.6f, 75), (1.71f, 81), (1.81f, 76),
@@ -75,13 +71,43 @@ public static class MugMotion
     private static readonly Track EmptyHead = new((0, 0), (.3f, -1), (.6f, 0), (1.3f, 13), (1.85f, 14), (2.45f, -7), (3, -7), (3.5f, 0), (EmptyDuration, 0));
     private static readonly Track EmptyReach = new((0, 0), (.12f, 0), (.82f, 1), (3, 1), (3.62f, 0), (EmptyDuration, 0));
 
+    static MugMotion() => Measure(MugGrip.ItemPosition, MugGrip.ItemRotation);
+
+    // The offsets with which the game holds the mug: Item.positionOffset and rotationOffset.
+    public static void SetHold(Vector3 position, Vector3 rotation)
+    {
+        if (!position.Equals(itemPosition) || !rotation.Equals(itemRotation)) Measure(position, rotation);
+    }
+
+    private static void Measure(Vector3 position, Vector3 rotation)
+    {
+        itemPosition = position;
+        itemRotation = rotation;
+        var itemInHand = Quaternion.Euler(rotation);
+        lipFromHand = LocalHolder + LocalHolderRotation * (position + itemInHand * Lip);
+        serverLipFromHand = ServerHolder + ServerHolderRotation * (position + itemInHand * Lip);
+        handFromMug = Quaternion.Inverse(ServerHolderRotation * itemInHand);
+        restLip = AnimatedHandPosition + MugGrip.Hand.ArmOffset + HoldingHand * lipFromHand;
+        var wrist = HoldingHand * LocalHolderRotation;
+        straighten = rotation.Equals(MugGrip.ItemRotation) ? null
+            : wrist * DesignedItem * Quaternion.Inverse(wrist * itemInHand);
+        sipLip = new(
+            (0, restLip), (.2f, restLip + new Vector3(.008f, -.016f, .012f)), (.53f, Vector3.Lerp(restLip, Mouth, .55f) + new Vector3(.012f, -.03f, .02f)),
+            (.84f, Mouth), (1.84f, Mouth), (2.14f, Vector3.Lerp(restLip, Mouth, .5f) + new Vector3(.01f, -.035f, .02f)),
+            (2.49f, restLip + new Vector3(0, -.007f, -.003f)), (SipDuration, restLip));
+        emptyLip = new(
+            (0, restLip), (.2f, restLip + new Vector3(.008f, -.016f, .012f)), (.53f, Vector3.Lerp(restLip, Mouth, .55f) + new Vector3(.012f, -.03f, .02f)),
+            (.84f, Mouth), (1.98f, Mouth), (2.4f, LookLip), (3.02f, LookLip + new Vector3(0, -.004f, .006f)),
+            (3.52f, restLip + new Vector3(0, -.007f, 0)), (EmptyDuration, restLip));
+    }
+
     public static MugPose Evaluate(bool empty, int sipsBefore, float time)
     {
         Vector3 lip;
         float tilt, turn, roll, head, reach;
         if (empty)
         {
-            lip = EmptyLip.At(time);
+            lip = emptyLip.At(time);
             tilt = EmptyTilt.At(time);
             turn = EmptyTurn.At(time);
             roll = EmptyShake.At(time);
@@ -90,7 +116,7 @@ public static class MugMotion
         }
         else
         {
-            lip = SipLip.At(time);
+            lip = sipLip.At(time);
             tilt = SipPour.At(time) * Mathf.Lerp(PourTilt(sipsBefore), PourTilt(sipsBefore - 1), SipDrain.At(time));
             turn = SipTurn.At(time);
             roll = 0;
@@ -100,15 +126,16 @@ public static class MugMotion
 
         // The arms follow the camera, so the head already gives its part of the tilt.
         var turned = Quaternion.Euler(head + turn * RestLean - tilt, 0, roll) * Quaternion.Euler(0, turn * TurnToMouth, 0);
+        if (straighten is { } correction) turned *= Quaternion.Slerp(Quaternion.identity, correction, turn);
         MugPose pose;
         pose.Wrist = Quaternion.Inverse(HoldingHand) * turned * HoldingHand;
-        pose.ArmOffset = lip - turned * (HoldingHand * LipFromHand) - (RestLip - HoldingHand * LipFromHand);
+        pose.ArmOffset = lip - turned * (HoldingHand * lipFromHand) - (restLip - HoldingHand * lipFromHand);
         pose.HeadBack = head;
         pose.Reach = reach;
 
         var mug = Quaternion.Euler(-tilt, 0, roll) * Quaternion.Euler(0, 180, 0);
-        pose.ThirdPersonWrist = mug * HandFromMug;
-        pose.ThirdPersonHand = Quaternion.Euler(-head, 0, 0) * MaskMouth + (lip - Mouth) - pose.ThirdPersonWrist * ServerLipFromHand;
+        pose.ThirdPersonWrist = mug * handFromMug;
+        pose.ThirdPersonHand = Quaternion.Euler(-head, 0, 0) * MaskMouth + (lip - Mouth) - pose.ThirdPersonWrist * serverLipFromHand;
         return pose;
     }
 

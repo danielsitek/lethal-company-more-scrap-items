@@ -72,12 +72,14 @@ public sealed class CoffeeMugProp : GrippedProp
         StopDrinking();         // on a slow connection the previous gesture may still be running here
         sipsBefore = SipsLeft;
         emptyGesture = sipsBefore == 0;
+        var player = Holder();
         if (!emptyGesture)
         {
-            SetScrapValue(MugCoffee.PriceAfterSip(scrapValue, sipsBefore));
+            int price = scrapValue;
+            SetScrapValue(MugCoffee.PriceAfterSip(price, sipsBefore));
             sips = sipsBefore - 1;
+            LowerTotals(price - scrapValue, player);
         }
-        var player = Holder();
         if (player == null || !CanDrink(player)) return;
         drinker = player;
         gestureTime = 0;
@@ -87,6 +89,20 @@ public sealed class CoffeeMugProp : GrippedProp
         currentUseCooldown = Duration;
         ownsInput = IsOwner && player == GameNetworkManager.Instance.localPlayerController;
         if (ownsInput) player.activatingItem = true;        // no scrolling or dropping halfway
+    }
+
+    // The game counts scrap in the ship at its price on arrival and takes off the current one when it leaves.
+    // It keeps these numbers on every client (SetItemInElevator), and so does this.
+    private void LowerTotals(int drop, PlayerControllerB? player)
+    {
+        var level = RoundManager.Instance;
+        if (!isInShipRoom || scrapPersistedThroughRounds || level == null) return;
+        level.scrapCollectedInLevel -= drop;
+        var round = StartOfRound.Instance;
+        var stats = round == null ? null : round.gameStats?.allPlayerStats;
+        if (player != null && stats != null && player.playerClientId < (ulong)stats.Length && stats[player.playerClientId] != null)
+            stats[player.playerClientId].profitable -= drop;
+        if (HUDManager.Instance != null) HUDManager.Instance.SetQuota(level.scrapCollectedInLevel);
     }
 
     private float Duration => emptyGesture ? MugMotion.EmptyDuration : MugMotion.SipDuration;

@@ -73,6 +73,7 @@ public sealed class Plugin : BaseUnityPlugin
         Register("SiriusUpright", "Sírius portrait", 71006, 90, 180, 1.06f, uprightRarity.Value);
         Register("LordSirius", "Lord Sírius", 71007, 220, 400, 1.06f, lordRarity.Value);
         HeadLean.Track();
+        MugFloor.Track();
         On.StartOfRound.SyncShipUnlockablesClientRpc += ShipScrapValues.Sync;
         Logger.LogInfo($"More Scrap Items {Version} registered: {string.Join(", ", registered.Select(item => item.itemName))}.");
         if (testSpawn.Value) On.StartOfRound.Start += StartRoundForTesting;
@@ -248,8 +249,8 @@ public sealed class Plugin : BaseUnityPlugin
 
         // One click drinks; the mug never stays switched on.
         item.automaticallySetUsingPower = false;
-        // The game lifts discarded props approximately 4 cm above their resting offset.
-        item.verticalOffset = collider.size.y / 2 - collider.center.y - .04f;
+        item.verticalOffset = collider.size.y / 2 - collider.center.y;      // see MugFloor
+        MugMotion.SetHold(item.positionOffset, item.rotationOffset);
         var prefab = mug.gameObject;
         var disc = prefab.AddComponent<CoffeeDisc>();
         disc.Configure(Part("QuotaMugCoffee"), Part("CoffeeFull"), Part("CoffeeEmpty"), Part("MouthPoint"));
@@ -414,6 +415,7 @@ public sealed class Plugin : BaseUnityPlugin
                 prop.itemProperties.positionOffset = pose.position.Value;
                 prop.itemProperties.rotationOffset = pose.rotation.Value;
                 ApplyGripSettings();
+                if (prop is CoffeeMugProp) MugMotion.SetHold(pose.position.Value, pose.rotation.Value);
                 yield return new WaitForSeconds(1);
                 if (second == 5) LogTramState(prop, "held", requestedLook);
             }

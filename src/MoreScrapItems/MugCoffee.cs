@@ -56,5 +56,12 @@ public static class MugCoffee
         }
     }
 
+    // A price from a time when the mug held more sips than it does now.
+    public static int CatchUp(int price, int sipsThen, int sipsNow)
+    {
+        for (int sips = Math.Min(sipsThen, FullSips); sips > sipsNow; sips--) price = PriceAfterSip(price, sips);
+        return price;
+    }
+
     private static float Clamp(float value, float min, float max) => Math.Max(min, Math.Min(max, value));
 }
