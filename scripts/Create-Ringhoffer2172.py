@@ -273,6 +273,15 @@ def bulb(x, y, color, size=.62):
     g[:] = np.maximum(g, np.clip(color * halo * .60 + (color * .35 + .65) * core, 0, 1))
 
 
+def halo(x, y, r, color, strength):
+    """Coloured light that a bulb throws on the paint around it."""
+    x0, x1, y0, y1 = (int(v * SS) for v in (x - r, x + r + 1, y - r, y + r + 1))
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    d = np.sqrt(((xx + .5) / SS - x) ** 2 + ((yy + .5) / SS - y) ** 2)
+    lit = np.clip(1 - d / r, 0, 1)[..., None] ** 1.5 * strength * np.array(color) * base[y0:y1, x0:x1]
+    glow[y0:y1, x0:x1] = np.clip(glow[y0:y1, x0:x1] + lit, 0, 1)
+
+
 def string(points, color, step=2.8, jitter=.4, size=.62):
     """Bulbs along a polyline in atlas pixels."""
     rng, carry = np.random.default_rng(int(points[0][0] * 7 + points[0][1] * 13)), 0.
@@ -503,14 +512,17 @@ def paint_christmas():
     X, Z = mapper('dash', DASH_LENGTH, .80, M_BELT)
     middle, x0, x1 = DASH_LENGTH / 2, X(0), X(DASH_LENGTH)
     light_up(x0, Z(1.60), x1, Z(.82), WARM, .42)
-    drops = 24
+    drops = 26
     for i in range(drops):
         s = (i + .5) / drops * DASH_LENGTH
         # Strands of uneven length start below the number; the headlight covers the middle.
         z = 1.35 if abs(s - middle) < .40 else 1.53
-        while z > (.87, .97, .91, 1.02)[i % 4]:
-            bulb(X(s) + rng.uniform(-1, 1), Z(z), WARM, rng.uniform(.6, .85))
-            z -= rng.uniform(.055, .095)
+        s += rng.uniform(-.02, .02)
+        while z > (.86, .93, .87, .97)[i % 4]:
+            size = rng.uniform(.6, .95)
+            halo(X(s), Z(z), 5.5, WARM, .5 * size)
+            bulb(X(s) + rng.uniform(-1, 1), Z(z), WARM, size)
+            z -= rng.uniform(.05, .10)
     paste(garland, x0, Z(M_BELT), x1, Z(1.545), 8, 1.25, .16)
     for i in range(46):
         bulb(x0 + 1 + (i + rng.uniform(.2, .8)) * (x1 - x0 - 2) / 46, Z(rng.uniform(1.57, 1.67)), WARM, rng.uniform(.55, .8))
@@ -530,8 +542,22 @@ def paint_christmas():
         paste(sprig, X(s) - 11, Z(T_BELT) + 1, X(s) + 11, Z(T_BELT) + 23, 1, 1.15, .16)
 
 
+    # The lamp box on the roof carries the lit city crest instead of the line number.
+    x, y, w, h = regions['route']
+    rect(x, y, x + w, y + h, (.12, .10, .09))
+    rect(x + 2.5, y + 2.5, x + w - 2.5, y + h - 2.5, (.97, .93, .86))
+    circle(x + w / 2, y + h / 2, 17.5, (.66, .06, .05))
+    circle(x + w / 2, y + h / 2, 15.5, (.90, .80, .66))
+    decal('crest', x + w / 2, y + h / 2, 19, 25)
+    x0, y0, x1, y1 = px_box('route')
+    glow[y0:y1, x0:x1] = base[y0:y1, x0:x1] * np.array((.62, .56, .46))
+
+
 def frame_strings(x0, x1, y0, y1):
-    string([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], COOL, 3., .35, .85)
+    """A cold string round a panel: a dense line of bulbs with loose ones beside it, bright enough for mipmaps."""
+    corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+    string(corners, COOL, 2.6, .3, 1.)
+    string(corners, COOL, 4.3, 1.3, .7)
 
 
 def lit_panels(name, top, lower, skirt):
