@@ -15,6 +15,7 @@ internal static class HeadLean
     // Set only while the lean is applied.
     private static Transform? camera, visor;
     private static Quaternion cameraRest, cameraWritten, visorRest, visorWritten;
+    private static Vector3 visorPositionRest, visorPositionWritten;
 
     // Degrees the view leans back right now, for the holding test.
     public static float Applied { get; private set; }
@@ -35,9 +36,9 @@ internal static class HeadLean
         var drinker = player;
         source = null;
         player = null;
-        if (camera == null) return;
+        bool hadCamera = camera != null;
         Restore();
-        if (drinker != null && !drinker.isPlayerDead) PlaceArms(drinker);
+        if (hadCamera && drinker != null && !drinker.isPlayerDead) PlaceArms(drinker);
     }
 
     private static void LateUpdate(On.GameNetcodeStuff.PlayerControllerB.orig_LateUpdate original, PlayerControllerB self)
@@ -70,7 +71,9 @@ internal static class HeadLean
         // The helmet was placed for the view without the lean.
         visor = self.localVisor;
         visorRest = visor.localRotation;
+        visorPositionRest = visor.localPosition;
         visor.position = target.position;
+        visorPositionWritten = visor.localPosition;
         visor.rotation = target.rotation * Quaternion.Inverse(before) * visor.rotation;
         visorWritten = visor.localRotation;
     }
@@ -79,6 +82,7 @@ internal static class HeadLean
     {
         if (camera != null && camera.localRotation.Equals(cameraWritten)) camera.localRotation = cameraRest;
         if (visor != null && visor.localRotation.Equals(visorWritten)) visor.localRotation = visorRest;
+        if (visor != null && visor.localPosition.Equals(visorPositionWritten)) visor.localPosition = visorPositionRest;
         camera = visor = null;
         Applied = 0;
     }

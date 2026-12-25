@@ -97,14 +97,27 @@ public sealed class CoffeeMugProp : GrippedProp
     public override void OnBroughtToShip()
     {
         base.OnBroughtToShip();
-        collectedDay = StartOfRound.Instance?.gameStats?.daysSpent;
+        collectedDay ??= StartOfRound.Instance?.gameStats?.daysSpent;
+    }
+
+    // EndOfGame calls this on every peer, but v81 only marks surviving items on the host.
+    // Mirror that flag before the next trip out of the ship. Otherwise SetItemInElevator
+    // subtracts and re-adds an old mug at two different prices if someone drinks outside.
+    internal static void EndRound(On.RoundManager.orig_DespawnPropsAtEndOfRound original,
+        RoundManager level, bool despawnAllItems)
+    {
+        original(level, despawnAllItems);
+        if (level.IsServer || despawnAllItems) return;
+        // The host despawns everything it didn't keep. A client's ship flags can lag behind.
+        foreach (var mug in FindObjectsByType<CoffeeMugProp>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (mug.IsSpawned) mug.scrapPersistedThroughRounds = true;
     }
 
     private void LowerTotals(int drop, PlayerControllerB? player)
     {
         var level = RoundManager.Instance;
         if (!isInShipRoom || scrapPersistedThroughRounds || level == null) return;
-        // Only the host marks surviving scrap at round end. EndOfGame advances daysSpent on all peers.
+        // EndOfGame advances daysSpent before it finishes processing the surviving scrap.
         var round = StartOfRound.Instance;
         if (!collectedDay.HasValue || round == null || collectedDay != round.gameStats?.daysSpent) return;
         level.scrapCollectedInLevel -= drop;

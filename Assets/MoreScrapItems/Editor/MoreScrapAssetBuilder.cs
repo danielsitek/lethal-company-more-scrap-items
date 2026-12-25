@@ -182,6 +182,12 @@ public static class MoreScrapAssetBuilder
         var missing = MugAnchors.Where(name => parts.Count(part => part.name == name) != 1).ToArray();
         if (missing.Length > 0) throw new Exception("QuotaMug: expected exactly one of each anchor: " + string.Join(", ", missing) + ".");
         Vector3 Anchor(string name) => parts.Single(part => part.name == name).position;
+        // The drinking pose targets this point on the rim (MugMotion.Lip). CoffeeDisc
+        // also needs its horizontal direction from the centre of the coffee surface.
+        if (Vector3.Distance(Anchor("CoffeeFull"), new Vector3(0, .080f, 0)) > tolerance)
+            throw new Exception("QuotaMug: CoffeeFull must be centred 80 mm above the mug origin.");
+        if (Vector3.Distance(Anchor("MouthPoint"), new Vector3(0, .108f, .090f)) > tolerance)
+            throw new Exception("QuotaMug: MouthPoint must match the drinking position on the rim in MugMotion.");
         var depth = Anchor("CoffeeFull") - Anchor("CoffeeEmpty");
         if (Mathf.Abs(depth.y - .160f) > tolerance || new Vector2(depth.x, depth.z).magnitude > tolerance)
             throw new Exception($"QuotaMug: CoffeeFull must be .160 m straight above CoffeeEmpty; got {depth:F4}.");

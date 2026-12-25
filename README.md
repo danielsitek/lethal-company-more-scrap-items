@@ -12,7 +12,7 @@ A Lethal Company mod by **danielsitek**. It adds a mug of hot coffee to drink, t
 | Ringhoffer 2172 tram | 110–220 | 12 | 3,992 |
 | Mazacka tram | 110–220 | 12 | 2,460 (Christmas 3,396) |
 
-Each mug spawns full of steaming coffee and has one of seven looks, each with its own enamel colour: "ai slop", the Ringhoffer 240, the Mazacka, coffee, the most paranoid employee, the company and the laziest employee. All players see the same look on a given mug. The print faces away from the holder, so the others can read it. The left mouse button takes a sip: the hand brings the mug to the mouth and the head leans back. Five sips empty it, and each one costs 12% of the full price, so an empty mug keeps 40%. The coffee left is kept in the saved game.
+Each mug spawns full of steaming coffee and has one of seven looks, each with its own enamel colour: "ai slop", the Ringhoffer 240, the Mazacka, coffee, the most paranoid employee, the company and the laziest employee. All players see the same look on a given mug. The print faces away from the holder, so the others can read it. The left mouse button takes a sip: the hand brings the mug to the mouth and the head leans back. Five sips empty it. Each sip costs about 12% of the full price. The game rounds the value after each sip, so an empty mug keeps roughly 40%. The coffee left is kept in the saved game.
 
 ![Enamelled tin mug with coffee, its seven looks and the coffee level from full to empty](docs/images/quota-mug.jpg)
 

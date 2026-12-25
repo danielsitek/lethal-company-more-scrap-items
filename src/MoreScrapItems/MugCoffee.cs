@@ -14,7 +14,7 @@ public static class MugCoffee
     private const float Sink = .014f;           // takes the last drop below the inside bottom
     private const float LastSip = 1f / FullSips;
 
-    // Percent of the full price. An empty mug keeps 40 %.
+    // Target percentages. Each sip rounds the new price to whole credits.
     public static int Weight(int sips) => 40 + 12 * sips;
 
     // Integers only, so that every client gets the same price.

@@ -74,6 +74,7 @@ public sealed class Plugin : BaseUnityPlugin
         Register("LordSirius", "Lord Sírius", 71007, 220, 400, 1.06f, lordRarity.Value);
         HeadLean.Track();
         MugFloor.Track();
+        On.RoundManager.DespawnPropsAtEndOfRound += CoffeeMugProp.EndRound;
         On.StartOfRound.SyncShipUnlockablesClientRpc += ShipScrapValues.Sync;
         Logger.LogInfo($"More Scrap Items {Version} registered: {string.Join(", ", registered.Select(item => item.itemName))}.");
         if (testSpawn.Value) On.StartOfRound.Start += StartRoundForTesting;
@@ -410,6 +411,8 @@ public sealed class Plugin : BaseUnityPlugin
             if (!valid) { Logger.LogError("Normal grab failed in holding test."); yield break; }
             for (int second = 0; second < 45; second++)
             {
+                if (prop == null || playerController == null || playerController.isPlayerDead ||
+                    playerController.currentlyHeldObjectServer != prop || prop.isPocketed) yield break;
                 Config.Reload();
                 var pose = poses[prop.itemProperties.name];
                 prop.itemProperties.positionOffset = pose.position.Value;
@@ -419,10 +422,15 @@ public sealed class Plugin : BaseUnityPlugin
                 yield return new WaitForSeconds(1);
                 if (second == 5) LogTramState(prop, "held", requestedLook);
             }
+            if (prop == null || playerController == null || playerController.isPlayerDead) yield break;
             if (prop is LitTramProp tram && playerController.currentlyHeldObjectServer == prop)
                 yield return TestTramInventory(playerController, tram, requestedLook);
-            if (prop is CoffeeMugProp mug && playerController.currentlyHeldObjectServer == prop)
+            if (prop is CoffeeMugProp mug)
+            {
+                if (!HoldingMug(playerController, mug) || mug.SipsLeft != MugCoffee.FullSips) yield break;
                 yield return TestMug(playerController, mug);
+                if (!HoldingMug(playerController, mug)) yield break;
+            }
             if (playerController.currentlyHeldObjectServer != prop) yield break;
             playerController.DiscardHeldObject();
             yield return new WaitForSeconds(.7f);
@@ -555,18 +563,25 @@ public sealed class Plugin : BaseUnityPlugin
         LogTramState(tram, "reequipped", requestedLook);
     }
 
+    private static bool HoldingMug(GameNetcodeStuff.PlayerControllerB player, CoffeeMugProp mug) =>
+        player != null && !player.isPlayerDead && mug != null && mug.isHeld && !mug.isPocketed &&
+        player.currentlyHeldObjectServer == mug && mug.parentObject == player.localItemHolder;
+
     // Empties a full mug and then tries once more.
     private IEnumerator TestMug(GameNetcodeStuff.PlayerControllerB player, CoffeeMugProp mug)
     {
         var view = player.gameplayCamera;
         Logger.LogInfo($"MUG_CAMERA near={view.nearClipPlane:F3}; fov={view.fieldOfView:F1}");
         if (view.nearClipPlane > .08f) Logger.LogWarning("The camera's near plane may cut the mug at the mouth.");
-        LogMugState(player, mug, "held", MugCoffee.FullSips, mug.scrapValue);
+        // Independent expectations for the test spawn (midpoint of 50–110), including the empty try.
+        int[] prices = { 80, 70, 60, 51, 41, 32, 32 };
+        LogMugState(player, mug, "held", MugCoffee.FullSips, prices[0]);
         for (int sip = 1; sip <= MugCoffee.FullSips + 1; sip++)
         {
-            int before = mug.SipsLeft;
+            if (!HoldingMug(player, mug)) yield break;
+            int before = MugCoffee.FullSips + 1 - sip;
             bool empty = before == 0;
-            int price = empty ? mug.scrapValue : MugCoffee.PriceAfterSip(mug.scrapValue, before);
+            int price = prices[sip];
             int expectedTotal = RoundManager.Instance.scrapCollectedInLevel;
             if (mug.isInShipRoom && !mug.scrapPersistedThroughRounds) expectedTotal -= mug.scrapValue - price;
             mug.UseItemOnClient();
@@ -574,11 +589,13 @@ public sealed class Plugin : BaseUnityPlugin
             if (total != expectedTotal) Logger.LogError($"MUG_TOTAL {sip}: got {total}, expected {expectedTotal}.");
             bool started = mug.Drinking && player.activatingItem;
             yield return new WaitForSeconds(empty ? MugMotion.EmptyMoment : MugMotion.SipMoment);
+            if (!HoldingMug(player, mug)) yield break;
             float lean = HeadLean.Applied;
             started &= mug.GestureShown && lean > 1;
             Logger.LogInfo($"MUG_GESTURE {sip}: empty={empty}; valid={started}; lean={lean:F1}");
             if (!started) Logger.LogError("The drinking gesture did not start.");
             yield return new WaitForSeconds((empty ? MugMotion.EmptyDuration : MugMotion.SipDuration) + .5f);
+            if (!HoldingMug(player, mug)) yield break;
             LogMugState(player, mug, "use " + sip, Mathf.Max(0, before - 1), price);
         }
     }
