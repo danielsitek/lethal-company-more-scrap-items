@@ -30,7 +30,11 @@ Při ručním testu přepni několikrát přímo mezi dvěma soupravami. Paže s
 
 ### Rámečky
 
-Nastav `HoldingTestItem` postupně na `MoonFrame`, `SiriusUpright` a `LordSirius`. Porovnej úchop s [náhledem z Blenderu](images/sirius-frames-grip.jpg): palec leží vpředu na liště, prsty jsou za rámem, obrázek je vzpřímený a nezakrývá zaměřovač. Záznamy `FRAME_STATE` mají mít `valid=True` při držení (`grip=True`) i po odložení (`grip=False`) a `FRAME_FLOOR` nulovou mezeru. Pozici ladí klíče `<ID>GripPosition` a `<ID>GripRotation`. Pohled zvenku zkontroluj u druhého hráče.
+Nastav `HoldingTestItem` postupně na `MoonFrame`, `SiriusUpright` a `LordSirius`. Porovnej úchop s [náhledem z Blenderu](images/sirius-frames-grip.jpg). Palec leží vpředu na liště, prsty jsou za rámem, obrázek je vzpřímený a nezakrývá zaměřovač. Pozici ladí klíče `<ID>GripPosition` a `<ID>GripRotation`.
+
+1. Po prvním odložení nech test rámeček znovu zvednout a odložit. Všechny čtyři řádky `FRAME_STATE` mají mít `valid=True` a stejný materiál. Při držení čekej `grip=True`, po odložení `grip=False`. Obě měření `FRAME_FLOOR` mají být nulová s přesností na desetinu milimetru.
+2. Připoj druhého hráče v době, kdy hostitel drží rámeček na šířku. Zkontroluj úchop zvenku a po odložení porovnej obrázky i hodnoty ve skenu u obou hráčů. Vývojový spawn dává oběma obdélníkovým rámečkům hodnotu 135, oválnému 310, tramvajím 165 a hrnku 80. Při další zkoušce nech hostitele držet jiný rámeček.
+3. Po skončení testu přepínej přímo mezi rámečkem a tramvají v sousedních slotech. Při přepnutí zpět musí ruka držet stejný roh rámečku a světla tramvaje v kapse zhasnout.
 
 ## Podoba tramvají podle období
 

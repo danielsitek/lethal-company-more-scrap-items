@@ -9,7 +9,24 @@ Ověřeno na macOS, **bez Unity a bez hry**:
 - Úchop byl navržen na stejné kopii rigu jako u tramvají ([náhled](images/sirius-frames-grip.jpg)). Ruka nezakrývá obrázek a proniká do rámu nejvýš o 3,5 mm. Rámeček nezasahuje do středu obrazovky při poměru 16:9 a svislém zorném úhlu 66°. Měřítko ruky v první osobě a postoj postavy jsou odhad. Ostatní hráči vidí rámeček ve výšce obličeje; rámeček na šířku ho zepředu z velké části zakrývá.
 - Plugin se přeložil bez chyb a varování proti referenčním knihovnám hry v81, s náhradou za MMHOOK. Unity builder prošel jen typovou kontrolou proti náhradám. Hodnoty úchopu tramvají zůstaly stejné.
 
-Zbývá na Windows: sestavit AssetBundle a commitnout nové `.meta` a materiály. FBX nových rámečků musí importovat normály stejně jako `MoonFrame.fbx`. Ve hře ověřit [test úchopu](spawn-testing.md#rámečky) všech tří rámečků, pohled druhého hráče, shodu obrázků u dvou klientů, přechod mezi rámečkem a tramvají a načtení starší uložené hry. `release-inputs/` zatím obsahuje starou verzi.
+### Windows a Lethal Company v81
+
+- Blender 5.2.1 ověřil všech 11 modelů pomocí `--all --validate-only`. Zdroje z novějšího Blenderu se nepřepisovaly. Dvě sestavení v Unity 2022.3.9f1 přes `Build-Mod.ps1` vytvořila bajtově shodný AssetBundle. Plugin Release se přeložil proti místním knihovnám profilu `MoreScrapItems-Dev` bez varování a ZIP 0.1.0 prošel kontrolou `Validate-Release.py`. V `release-inputs/` zůstala předchozí verze.
+- Všech šest FBX importuje normály. Každý prefab má jeden renderer a jeden materiál. Základní atlasy i všech sedm variant mají 1 024 × 1 024 pixelů, formát BC7 a 11 mip úrovní. Rozměry v Unity v pořadí X × Y × Z jsou v metrech.
+
+| Model | V ruce | Na podlaze |
+| --- | --- | --- |
+| `MoonFrame` | 0,5208 × 0,3920 × 0,0650 | 0,5208 × 0,3873 × 0,1825 |
+| `SiriusUpright` | 0,4060 × 0,5208 × 0,0650 | 0,4060 × 0,5108 × 0,2255 |
+| `LordSirius` | 0,4060 × 0,5320 × 0,0651 | 0,4060 × 0,5216 × 0,2264 |
+
+- Testy běžely v kopiích vývojového profilu na samostatných pozicích. Všech deset objektů prošlo kontrolou `TEST_SCAN_NODE`. Každý rámeček prošel [testem úchopu](spawn-testing.md#rámečky) včetně druhého zvednutí a odložení. Všech 12 stavů mělo `valid=True`, každý rámeček si ponechal obrázek. Po korekci výšky o 0,1 mm hlásil `FRAME_FLOOR` u portrétů 0,0000 m a u rámečku na šířku 0,0000 až 0,0001 m. Část testů běžela při 2,5násobné rychlosti hry.
+- V pohledu hráče při 1 152 × 648 px přesahoval dolní roh rámečku na šířku okraj obrazovky a u oválu mizel nápis. Po posunu paže jsou vidět celé rámečky, palec na liště a tři různé ikony v inventáři. Střed záběru zůstal volný. U druhého hráče drží prsty zadní stranu rámu a rámeček na šířku zakrývá většinu obličeje.
+- Při pozdním připojení druhé místní instance v LAN měly rámečky stejné obrázky, ale držený `MoonFrame` měl u klienta cenu 310 místo 135. Hra v81 řadí ceny podle vzdálenosti předmětů od počátku světa. Poloha drženého předmětu se mezi pohledy liší. Pokud je v úplném seznamu alespoň jeden rámeček, hostitel teď k cenám připojí síťová ID. Klient podle nich seřadí ceny pro svou scénu. Při neshodě seznamů použije původní ceny v pořadí hry. Formát uložených pozic se nemění.
+- Po opravě se při připojení během držení rámečku shodovaly materiály, názvy a ceny všech deseti objektů. Přepínání mezi rámečkem a vánoční 240 přeneslo úchop i stav světel na druhého hráče. Obě podoby vozu 240 prošly celkem osmi kontrolami `TRAM_STATE`, přehrály gong a dosedly s mezerou 0,0000 m. Současné použití s dalšími mody měnícími synchronizaci cen se nezkoušelo.
+- Patnáct kontrol s náhradními třídami ověřilo přiřazení cen včetně 64bitových ID, obráceného pořadí 501 objektů a návratu k původním cenám při chybějících, duplicitních nebo neplatných datech.
+- Načtení kopie testovací pozice z tagu `v0.1.0` popsané níže zachovalo hrnek za 80, rámeček na šířku za 135, běžnou 240 za 165 a brokovnici za 129 s jedním nábojem.
+- Po úpravě záložního postupu pro neúplná data prošel znovu test pozdního připojení s finálním ZIPem. DLL a AssetBundle v profilu `MoreScrapItems-Dev` se shodují se ZIPem, `MoonFrameRarity` je 30 a vývojové testy jsou vypnuté. Po obnovení obecných dat hry se kontrolní součty obou souborů i všech tří původních pozic shodovaly se zálohou.
 
 ## Ringhoffer 240: nový model, vánoční podoba a světla — 2026-12-25
 
