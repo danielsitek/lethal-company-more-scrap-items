@@ -28,6 +28,14 @@ Ověřeno na macOS, **bez Unity a bez hry**:
 - Načtení kopie testovací pozice z tagu `v0.1.0` popsané níže zachovalo hrnek za 80, rámeček na šířku za 135, běžnou 240 za 165 a brokovnici za 129 s jedním nábojem.
 - Po úpravě záložního postupu pro neúplná data prošel znovu test pozdního připojení s finálním ZIPem. DLL a AssetBundle v profilu `MoreScrapItems-Dev` se shodují se ZIPem, `MoonFrameRarity` je 30 a vývojové testy jsou vypnuté. Po obnovení obecných dat hry se kontrolní součty obou souborů i všech tří původních pozic shodovaly se zálohou.
 
+### Kontroly po revizi PR #9
+
+- V Blenderu 5.2.1 vytvořil přepínač `--pictures` dva samostatné adresáře v `Builds/`. Zkouška s `--textures-only` vyměnila první fotku v kopiích obou modelů `MoonFrame`. Úplný náhled `LordSirius` vytvořil i ikonu a zprávu o geometrii. Všechny čtyři soubory prošly kontrolou `Export-Edited-Model.py --all --validate-only`. Zdroje, ikony a textury v projektu zůstaly beze změny.
+- Samostatná zkouška metody `VariantTextures` přijala šest i sedm atlasů hrnku. Odmítla prázdnou sadu a u rámečku na šířku také chybějící druhý obrázek i nadbytečný čtvrtý. Skutečné sestavení obsahuje šest potisků hrnku a sedm obrázků rámečků.
+- První varianta každého rámečku teď odkazuje na stejnou texturu jako výchozí materiál. AssetBundle se zmenšil z 14 308 594 na 11 481 088 bajtů. Seznam zahrnutých materiálů i hodnoty v `asset-validation.txt` zůstaly stejné.
+- Při zkoušce s náhradními třídami přijala kontrola `ShowsVariant` pro síťové ID 37 třetí obrázek rámečku na šířku. Odmítla první obrázek, vypnutý renderer, neaktivní objekt a chybějící komponentu `MaterialVariant`.
+- Obě nová sestavení přes `Build-Mod.ps1` vytvořila shodné DLL a AssetBundle a oba ZIPy prošly validací. V Lethal Company v81 prošlo všech 12 stavů tří rámečků včetně kontroly konkrétního materiálu. Po připojení druhého klienta během držení rámečku na šířku se shodovalo všech deset předmětů. Hostitel stejně jako při testech PR #8 zaznamenal varování Netcode o chybějícím `OnSpawn` pro klíč 0. Testované předměty měly ID 36 až 45.
+
 ## Ringhoffer 240: nový model, vánoční podoba a světla — 2026-12-25
 
 Ověřeno na macOS, bez Unity a bez hry:

@@ -430,20 +430,21 @@ public sealed class Plugin : BaseUnityPlugin
             .Any(hit => hit.collider == collider && hit.transform.GetComponent<ScanNodeProperties>() == node);
     }
 
-    // Compares what is on screen with the materials of this frame.
+    // The same picture must survive both mesh changes and a second pickup.
     private void LogFrameVariant(PhysicsProp prop)
     {
         if (prop.GetComponent<FramePresentation>() == null) return;
         var material = prop.mainObjectRenderer.sharedMaterial;
         bool valid = ShowsVariant(prop);
         Logger.LogInfo($"TEST_FRAME_VARIANT {TitleOf(prop)}: material={material?.name}; networkId={prop.NetworkObjectId}; valid={valid}");
-        if (!valid) Logger.LogError($"{TitleOf(prop)} does not show one of its variants.");
+        if (!valid) Logger.LogError($"{TitleOf(prop)} does not show the picture selected for its network ID.");
     }
 
     private static bool ShowsVariant(PhysicsProp prop)
     {
-        var material = prop.mainObjectRenderer.sharedMaterial;
-        return material != null && material.name.StartsWith(prop.itemProperties.name + "Variant", StringComparison.Ordinal);
+        var renderer = prop.mainObjectRenderer;
+        return renderer.enabled && renderer.gameObject.activeInHierarchy && renderer.sharedMaterial != null
+            && prop.TryGetComponent<MaterialVariant>(out var variant) && renderer.sharedMaterial == variant.ExpectedMaterial;
     }
 
     private void LogFrameState(PhysicsProp prop, string expected)
@@ -455,13 +456,15 @@ public sealed class Plugin : BaseUnityPlugin
         bool grip = prop is GrippedProp { GripActive: true };
         bool valid = frame.ShowingHeld == held && grip == held && ShowsVariant(prop);
         Logger.LogInfo($"FRAME_STATE {TitleOf(prop)} expected={expected}; valid={valid}; grip={grip}; mesh={mesh.name}; material={prop.mainObjectRenderer.sharedMaterial?.name}; floorOffset={prop.itemProperties.verticalOffset:F4}; localBounds={prop.GetComponent<BoxCollider>().size}");
-        if (!valid) Logger.LogError("Frame presentation or grip did not match the grab state.");
+        if (!valid) Logger.LogError("Unexpected frame presentation, grip or picture.");
         if (expected == "placed")
         {
             var bounds = prop.mainObjectRenderer.bounds;
             if (Physics.Raycast(bounds.center + Vector3.up * .5f, Vector3.down, out var hit, 2,
                 LayerMask.GetMask("Room", "Colliders"), QueryTriggerInteraction.Ignore))
                 Logger.LogInfo($"FRAME_FLOOR gap={bounds.min.y - hit.point.y:F4}; rendererCount={prop.GetComponentsInChildren<MeshRenderer>().Length}");
+            else
+                Logger.LogWarning("FRAME_FLOOR no floor raycast hit.");
         }
     }
 

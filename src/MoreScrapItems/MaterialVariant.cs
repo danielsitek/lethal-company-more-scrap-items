@@ -12,6 +12,8 @@ public sealed class MaterialVariant : MonoBehaviour
     [SerializeField] private MeshRenderer target = null!;
     [SerializeField] private Material[] variants = null!;
 
+    internal Material ExpectedMaterial => variants[Pick(prop.NetworkObjectId, variants.Length)];
+
     public void Configure(PhysicsProp owner, MeshRenderer renderer, Material[] materials)
     {
         prop = owner;
@@ -22,7 +24,7 @@ public sealed class MaterialVariant : MonoBehaviour
     private void Update()
     {
         if (!prop.IsSpawned) return;
-        target.sharedMaterial = variants[Pick(prop.NetworkObjectId, variants.Length)];
+        target.sharedMaterial = ExpectedMaterial;
         enabled = false;
     }
 
