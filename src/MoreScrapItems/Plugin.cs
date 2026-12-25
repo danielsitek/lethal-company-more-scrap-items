@@ -71,6 +71,7 @@ public sealed class Plugin : BaseUnityPlugin
         Register("Mazacka", "Mazacka tram", 71005, 110, 220, 1.08f, mazackaRarity.Value);
         Register("SiriusUpright", "Sírius portrait", 71006, 90, 180, 1.06f, uprightRarity.Value);
         Register("LordSirius", "Lord Sírius", 71007, 220, 400, 1.06f, lordRarity.Value);
+        On.StartOfRound.SyncShipUnlockablesClientRpc += ShipScrapValues.Sync;
         Logger.LogInfo($"More Scrap Items {Version} registered: {string.Join(", ", registered.Select(item => item.itemName))}.");
         if (testSpawn.Value) On.StartOfRound.Start += StartRoundForTesting;
     }
@@ -215,7 +216,8 @@ public sealed class Plugin : BaseUnityPlugin
             if (placed == null) throw new InvalidOperationException($"Missing placed model of {id}; update DLL and asset bundle together.");
             var placedBox = placed.GetComponent<BoxCollider>();
             // The game raises a discarded prop by about 4 cm after applying verticalOffset.
-            item.verticalOffset = placedBox.size.y / 2 - placedBox.center.y - .04f;
+            // Leave 0.1 mm clearance for the final rotation of the placed frame in v81.
+            item.verticalOffset = placedBox.size.y / 2 - placedBox.center.y - .04f + .0001f;
             prefab.AddComponent<FramePresentation>().Configure(prop, visual.GetComponentInChildren<MeshFilter>(),
                 model, placed, collider, scanCollider);
             ((FrameProp)prop).Configure(AddGrip(prefab, id));

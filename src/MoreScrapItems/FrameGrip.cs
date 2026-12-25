@@ -26,7 +26,7 @@ public sealed class FrameGrip
             itemRotation: new(-3.8f, 167.9f, 25),
             handRotation: new(-67.4f, -11.8f, -44.9f),
             thirdPersonHandRotation: new Vector3(-67.2f, 18.8f, -53.1f),
-            armOffset: new(.234f, -.047f, .027f),
+            armOffset: new(.244f, -.027f, .147f),
             fingers: new Vector3[]
             {
                 new(32.6f, 108, -51.7f), new(-31.5f, 28, -34.7f),   // thumb
@@ -54,7 +54,7 @@ public sealed class FrameGrip
             itemRotation: new(6.1f, 157.1f, 19.8f),
             handRotation: new(-61.3f, -12.7f, -47.1f),
             thirdPersonHandRotation: new Vector3(-61.2f, 15.9f, -53.2f),
-            armOffset: new(.119f, -.013f, .1f),
+            armOffset: new(.119f, .022f, .165f),
             fingers: new Vector3[]
             {
                 new(25.2f, 115.7f, -45.4f), new(-43.7f, 6.8f, -32.4f),   // thumb
