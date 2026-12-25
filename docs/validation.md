@@ -9,7 +9,20 @@ Ověřeno na macOS, bez Unity a bez hry:
 - Úchop byl vykreslen v Blenderu na stejném rigu a ve stejné póze ruky jako u 2172 ([náhled](images/ringhoffer240-grip.jpg)). Měřítko ruky v první osobě a poloha kamery jsou odhad.
 - Plugin se přeložil bez chyb a varování, ale proti ručně psané náhradě MMHOOK. Unity builder prošel jen typovou kontrolou.
 - Ukládání podoby prošlo testem s náhradními třídami hry: uložení a načtení pěti vozů, starší uložená hra bez podoby, neplatný záznam a výjimka při načítání.
-- Neověřeno: sestavení v Unity (vznik `.meta` souborů, prefabu, vánočního materiálu a AssetBundle), jas světel, úchop, zvuk, ukládání a multiplayer ve hře. `release-inputs/` odpovídají předchozí verzi.
+
+### Windows a Lethal Company v81
+
+- Blender 5.2.1 ověřil všech sedm modelů pomocí `--all --validate-only`. Zdroje z novější verze zůstaly beze změny.
+- Unity 2022.3.9f1 při prvním sestavení nedokázalo načíst `libvorbis64.dll`. Ohlásilo dokončení, ale gong v balíčku chyběl. Po přepnutí gongu na PCM a přidání kontroly obou zvuků prošlo nové sestavení. Kvůli chybě 4551 při načítání lokální knihovny Burst JIT běželo s volbou `--burst-disable-compilation`. Oba zvuky jsou v manifestu AssetBundle. Gong má 83 790 vzorků při 44 100 Hz, původní zvonek 55 125.
+- Unity vytvořilo vánoční materiál a soubory `.meta` a aktualizovalo prefab, měřítko FBX a běžný materiál. `asset-validation.txt` potvrzuje 4 000 trojúhelníků včetně výzdoby, dva renderery a rozměry 0,5400 × 0,2419 × 0,1276 m. Oba barevné atlasy mají 512 × 512 pixelů, formát BC7 a 10 mip úrovní.
+- Plugin Release se přeložil proti místním knihovnám hry a profilu `MoreScrapItems-Dev` bez chyb a varování. ZIP 0.1.0 prošel kontrolou `Validate-Release.py`. Testy použily jeho DLL a AssetBundle v kopiích vývojového profilu se samostatnými testovacími pozicemi. `release-inputs/` zůstaly beze změny.
+- Všech osm objektů prošlo kontrolou `TEST_SCAN_NODE`. Obě podoby vozu 240 měly správné názvy a rozdílné ikony v inventáři. V pohledu hráče podepírá ruka vůz uprostřed zespodu. Při zhasnutí v lodi je vidět světlo v oknech a u vánočního vozu i svítící výzdoba. Úchop a jas zůstaly na původních hodnotách.
+- [Test úchopu](spawn-testing.md) vozu 240 potvrdil `valid=True` ve všech osmi stavech. Běžný vůz měl jeden viditelný díl, vánoční dva. V kapse se díly skryly, všechna tři světla zhasla a ruka povolila. Po odložení byla mezera nad podlahou v obou případech 0,0000 m a hra hlásila `Ringhoffer240Gong` s `playing=True`. Ve zdrojovém WAV jsou slyšet dva údery s dozvukem. Hlasitost ve výsledném mixu hry se neposuzovala.
+- Druhá místní instance v LAN se připojila během držení běžného vozu 240. I s opačným nastavením šancí (hostitel 100 %, klient 0 %) souhlasila síťová ID, podoby, materiály, názvy a ceny všech šesti tramvají. Úchop byl aktivní hned po připojení. Klient viděl i změny úchopu a světel při přepínání slotů.
+- Před uložením dostala běžná 240 hodnotu 121 a vánoční 213. Obě ležely na stejném místě. Po restartu s vypnutým vývojovým spawnem a všemi šancemi na 0 % zůstala každému vozu správná podoba i cena. V lodi se obnovilo všech osm předmětů včetně obou podob soupravy 2172 a Mazačky.
+- Pro zkoušku přechodu z tagu `v0.1.0` bylo nutné v testovací instanci před uložením odstranit z předmětů příznak `HideAndDontSave`. Bez této úpravy je hra při ukládání nenašla. Soubor vytvořila hra s původní DLL a AssetBundle. Po načtení kopie se šancí 100 % zůstala 240 běžná za 165, hrnek za 80, rámeček za 135 a brokovnice za 129 s jedním nábojem.
+- Samostatné testy soupravy 2172 a Mazačky při 2,5násobné rychlosti hry potvrdily dalších 16 stavů s `valid=True`. Vlek se při odložení narovnal. Všechny čtyři vozy přehrály původní zvonek a dosedly s mezerou 0,0000 m.
+- Po obnovení obecných dat hry se kontrolní součty všech tří původních pozic i obou souborů obecných dat shodovaly se zálohou. DLL a AssetBundle v profilu `MoreScrapItems-Dev` se shodují se ZIPem. Konfigurace profilu zůstala beze změny s vypnutými testy.
 
 ## Vánoční podoba soupravy Ringhoffer 2172 — 2026-12-25
 
