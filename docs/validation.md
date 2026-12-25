@@ -9,11 +9,20 @@
 - `Export-Edited-Model.py --all --validate-only` prošel u všech sedmi modelů.
 - Plugin Release se sestavil bez chyb a varování proti referenčním knihovnám hry v81 z NuGet, s náhradou za MMHOOK. Test nad přeloženou DLL a skutečnou konfigurací BepInEx potvrdil sezónu 11–2 a při 200 000 losech podíl 95,0 % v sezóně a 5,0 % mimo ni. Změna sezóny soupravy neovlivnila Mazačku, šance 0 a 100 dávají vždy stejnou podobu.
 
-### Zbývá ověřit na Windows
+### Windows a Lethal Company v81
 
-- V Unity spustit **Build models and scrap bundle**. Teprve tím vznikne materiál `Ringhoffer2172ChristmasAtlas.mat`, soubory `.meta` nových textur a ikony a nový AssetBundle; commitnout je. Bez nového balíčku se nová DLL nenačte. `MoreScrapAssetBuilder.cs` tu prošel překladem s náhradou za rozhraní UnityEditoru, v Unity zatím neběžel.
-- Ve hře projít [test úchopu](spawn-testing.md) soupravy v obou podobách a zkontrolovat záři řetězů, ikonu, název ve skenu, shodu u druhého hráče a zachování podoby po uložení hry.
-- Zopakovat test úchopu, druhého hráče s pozdním připojením a uložení hry i pro obě podoby Mazačky. Její losování, synchronizace, ukládání, název a ikona se přesunuly do společné třídy `SeasonalTramProp`; výsledky z 2026-12-24 níže pocházejí z kódu před touto změnou.
+- Blender 5.2.1 ověřil všech sedm modelů pomocí `--all --validate-only`. Zdroje z novější verze zůstaly beze změny.
+- Windows při prvním pokusu zablokoval `Bee.TundraBackend.dll` při obnově plánu kompilace. S původním časem změny vstupního souboru v lokální mezipaměti Bee použilo Unity 2022.3.9f1 existující plán, přeložilo upravený editorový skript a znovu sestavilo AssetBundle. Čisté sestavení bez mezipaměti na tomto počítači zůstává neověřené.
+- `asset-validation.txt` potvrzuje u soupravy 3 992 trojúhelníků, dva renderery a rozměry 1,0940 × 0,2273 × 0,1148 m. Oba atlasy mají 512 × 512 pixelů, formát BC7 a 10 mip úrovní. Unity vytvořilo vánoční materiál a čtyři soubory `.meta`.
+- Plugin Release se sestavil proti místním knihovnám bez chyb a varování. ZIP 0.1.0 prošel kontrolou `Validate-Release.py`. Test proběhl ve dvou místních instancích hry v režimu LAN s kopiemi profilu `MoreScrapItems-Dev` a s DLL a AssetBundle ze ZIPu.
+- Vývojový spawn vytvořil sedm objektů. Všech sedm prošlo kontrolou `TEST_SCAN_NODE`. Vánoční souprava měla ve skenu název `Christmas Ringhoffer 2172 tram`, hodnotu 165 a v inventáři vlastní ikonu s větvičkou.
+- V pohledu první osoby má běžná souprava souvislou světlou hranu střechy. U vánoční soupravy jsou po zhasnutí v lodi vidět světelné řetězy na čele i podél oken. Za světla zůstává vidět červenobílý nátěr. Intenzita záře se neměnila.
+- [Test úchopu](spawn-testing.md) potvrdil `valid=True` ve všech 16 případech (dva typy tramvají × dvě podoby × čtyři stavy). V kapse se modely skryly, světla zhasla a ruka povolila. Po návratu se úchop i světla obnovily. Po odložení se vlek narovnal, u všech čtyř tramvají se přehrál zvonek a mezera nad podlahou byla 0,0000 m.
+- Pozdní připojení proběhlo dvakrát, nejdřív při držení běžné soupravy a pak při držení běžné Mazačky. V obou případech se na klientovi rovnou aktivoval úchop. Přes opačné nastavení šancí se u všech čtyř tramvají shodovala síťová ID, materiály, názvy ve skenu a hodnoty.
+- Na Experimentation při váze 1 000 pro oba typy a obou šancích hostitele na 100 % vznikly tři vánoční soupravy a jedna vánoční Mazačka. Klient měl všechny šance na 0 % a viděl stejné podoby i hodnoty. Při nulových šancích hostitele byly všechny tři nové soupravy a obě nové Mazačky běžné.
+- Na nové testovací pozici hra před přistáním uložila pro každý typ tramvaje hodnoty 1 a 2. Po restartu s vypnutým vývojovým spawnem a všemi šancemi na 0 % zůstala v lodi od každého typu jedna běžná a jedna vánoční tramvaj. Přechod ze starších vývojových pozic se soupravou bez uložené podoby se netestoval.
+- Při současném ukončení obou instancí hlásila hra konflikt zápisu do `LCGeneralSaveData.tmp`. Při postupném ukončení se chyba neopakovala. Po obnovení obecných dat se kontrolní součty všech původních souborů včetně tří uložených pozic shodovaly se zálohou.
+- DLL a AssetBundle v profilu `MoreScrapItems-Dev` se shodují se soubory ze ZIPu. Vývojové testy jsou vypnuté, `HoldingTestItem` je prázdné a oba typy tramvají mají výchozí váhu 12 a šance 95 a 5 %.
 
 ## Mazačka 5572, běžná a vánoční — 2026-12-24
 
