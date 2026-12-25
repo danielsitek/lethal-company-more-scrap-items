@@ -12,6 +12,7 @@
 | --- | --- | --- |
 | `QuotaMug`, `MoonFrame`, `SiriusUpright`, `LordSirius` | `BaseColor.png` | External PNG and packed copy |
 | `QuotaMugVariant<n>`, `<frame ID>Variant<n>` | `BaseColor.png` | External PNGs only |
+| `MugSteam` | `MugSteam.png` with alpha | External PNG only |
 | `Ringhoffer240`, `Ringhoffer2172`, `Mazacka`, `MazackaChristmas` | `BaseColor.png`, `Emissive.png` | External PNGs and packed copies |
 | `Ringhoffer240Christmas`, `Ringhoffer2172Christmas` | `BaseColor.png`, `Emissive.png` | External PNGs only |
 
@@ -47,7 +48,7 @@ The trams require a second atlas, `<ID>Emissive.png` (512 × 512, same UVs). Pac
 - The grip is the one of the 2172: [preview](images/ringhoffer240-grip.jpg).
 - `Create-Ringhoffer240Gong.py` synthesises its gong from partials measured on an [Edinburgh tram gong](https://freesound.org/s/448366/). No recording of a historic Prague tram was found. The other two trams keep `Ringhoffer240Bell.wav`.
 - Keep both short clips in PCM format in Unity. The default Vorbis importer needs `libvorbis64.dll` and can leave a clip out of the bundle if the encoder fails to load. Check both clips in `Builds/MoreScrapItems/asset-validation.txt` after rebuilding.
-- The 240 was released without a saved look, so its item must not set `saveItemVariable`: older saves would then load wrong values. `Ringhoffer240Looks` keeps the look under a separate key in the save file.
+- The 240 was released without a saved look, so its item must not set `saveItemVariable`: older saves would then load wrong values. `ShipItemStore` keeps the look under a separate key in the save file.
 
 ### Ringhoffer 2172 with trailer 1419
 
@@ -102,39 +103,37 @@ The same two steps generate and export the lubricating tram. **Skip the first co
 - Keep the empties `LightHeadlight`, `LightHeadlightTarget`, `LightSaloon` and `LightCargo`. The cargo light is a work lamp behind the cab on the everyday tram and the golden glow of the skyline on the Christmas one.
 - The plugin puts both prefabs into one item and shows one of them (`MazackaProp`). The grip is the one of the 2172, held between the bogies: [preview](images/mazacka-grip.jpg).
 
-`Optimize-Models.py` uses the original file in `Art/Source` and overwrites the optimized mug `.blend`; do not run it after manual edits. For manual tram changes, use only `Export-Edited-Model.py`.
+For manual tram changes, use only `Export-Edited-Model.py`.
 
-## Mug print variants
+## Quota mug
 
-In the game, instead of QUOTA, the mug carries one of six "ai slop" labels. Each variant is a separate atlas `QuotaMugVariant<n>BaseColor.png` derived from `QuotaMugBaseColor.png`: the QUOTA label is painted over with enamel, the new label is placed in its spot, and the strip of color swatches stays unchanged. The model, UV map, and `.blend` do not change; the base atlas remains the prefab's default material.
-
-The cut-out labels are in `Art/Source/QuotaMugLabels`. Recreate the atlases from them with:
+`scripts/Create-QuotaMug.py` builds the mug, its atlases, the FBX and both icons from the pictures in `Art/Source/QuotaMug` and the labels in `Art/Source/QuotaMugLabels`. It overwrites manual edits in `Art/QuotaMug.blend`. The former mug is still in `Art/Source/QuotaMug.blend`.
 
 ```powershell
-python scripts/Create-QuotaMugVariants.py
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python scripts/Create-QuotaMug.py -- --project-root .
 ```
 
-With `--sheet <image>`, the script first cuts the labels out of the supplied 748 × 1090 sheet according to `LABEL_BOXES`. One atlas pixel corresponds to 1.0 mm of circumference horizontally and 0.45 mm of height vertically, so the script stretches labels vertically by 2.25×. The right edge of a label must not go past x ≈ 305 px, or it extends under the handle.
+- `--textures-only` keeps the mesh and rewrites the atlases, the packed copy and the icons. `--skip-icon` leaves out the icons.
+- The model has two meshes with one 1024 × 1024 atlas: `QuotaMug` (1,376 triangles) and the coffee surface `QuotaMugCoffee` (84) with its origin in the centre. Prefab scale is 1, so the sizes in Blender are the sizes in the game: 0.267 × 0.190 × 0.220 m.
+- Empties in the FBX tell the plugin where things are: `CoffeeFull` and `CoffeeEmpty` are the limits of the coffee surface, `SteamOrigin` is where steam starts and `MouthPoint` is the rim point the player drinks from. The inside wall is vertical between the two coffee levels, so the surface fits at every height. If you change the shape, update the measurements in `MugCoffee.cs` and `MugMotion.cs` too.
+- `MugSteam.png` holds four wisps in a 2 × 2 grid. The builder creates the transparent `MugSteam.mat`; `CoffeeSteam` draws it on four quads and sets the opacity.
+- `python scripts/Create-MugSounds.py` regenerates `MugSip1.wav`, `MugSip2.wav` and `MugEmpty.wav` (needs NumPy). Keep them imported as PCM, like the tram gong.
 
-For each `QuotaMugVariant*BaseColor.png` file, the builder creates a `Materials/QuotaMugVariant<n>.mat` material with the same settings as the base atlas and adds it to the bundle. The plugin loads all these materials, and after spawning, the `MaterialVariant` component picks one based on `NetworkObjectId`. All players therefore see the same variant without a network message. After a saved game is loaded, items get new IDs, so mugs on the ship may change their print. To add another variant, put a transparent `Label<n>.png` in `Art/Source/QuotaMugLabels` and run the script; no C# changes are needed.
+### Prints
 
-The mug's inventory icon and the package icon show variant 1. After changing the model or the chosen print, render them again from the actual model with:
+The mug carries one of six "ai slop" labels. To change or add one, put a transparent `Label<n>.png` in `Art/Source/QuotaMugLabels` and run the script. The base atlas is a copy of variant 1; the icons show it as well.
 
-```powershell
-& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python scripts/Render-QuotaMugIcon.py -- --project-root . --variant 1
-```
+For each `QuotaMugVariant*BaseColor.png` file, the builder creates a `Materials/QuotaMugVariant<n>.mat` material and adds it to the bundle. After spawning, the `MaterialVariant` component picks one based on `NetworkObjectId`. All players therefore see the same variant without a network message. After a saved game is loaded, items get new IDs, so mugs on the ship may change their print.
 
-The script creates `Assets/MoreScrapItems/Models/QuotaMugIcon.png` (512 × 512) and `packaging/icon.png` (256 × 256). Then rebuild the Unity AssetBundle and the installation ZIP.
+### Coffee, price and saves
 
-## Textures and optimization
+- `CoffeeMugProp` counts the sips. A click travels through the game's own item use, so every client changes the count and the price at once; only the visible level waits for the gesture. Late joiners get the count in the spawn message.
+- The mug was released without a saved value, so its item must not set `saveItemVariable`: older saves would then load wrong values. `ShipItemStore` keeps the sips under its own key. A mug from a save without the key is full and keeps its saved price.
+- `MugMotion.cs` holds the keys of both gestures and `MugGrip.cs` the hand pose ([preview](images/quota-mug-grip.jpg)).
 
-| Model | Original triangles | Optimized | Renderers | Materials |
-| --- | ---: | ---: | ---: | ---: |
-| QuotaMug | 2,892 | 604 | 4 → 1 | 1 |
+## Textures
 
-The mug has a profile with 24 circumferential segments and a simplified handle. The label plate is removed; QUOTA is mapped with cylindrical UVs directly onto the mug body. The width, height, and origin of the held model are preserved.
-
-The model has one UV map, one mesh, and one HDRP/Lit material. The builder uses a 512 × 512 atlas with sRGB, BC7 for Windows, mipmaps, and Clamp, and disables the CPU copies (Read/Write) of the texture and mesh. Materials are single-sided; the mug body has outward-facing normals. This reduces geometry and the renderer count; any change in FPS or total memory use has not been measured. With mipmaps, one 512 × 512 atlas takes roughly 341 KiB and one 1024 × 1024 frame atlas 1.33 MiB, excluding overhead.
+The builder uses sRGB atlases with BC7 for Windows, mipmaps, and Clamp, and disables the CPU copies (Read/Write) of textures and meshes. The mug and the frames use 1024 × 1024 pixels, the trams 512 × 512. Materials are single-sided. With mipmaps, one 512 × 512 atlas takes roughly 341 KiB and one 1024 × 1024 atlas 1.33 MiB, excluding overhead.
 
 ## Sírius frames
 
@@ -163,17 +162,9 @@ One script generates all six `.blend` files, the atlases and the icons. **It ove
 
 `<ID>.blend` is upright with a folded stand and is used while held. `<ID>Placed.blend` is tilted 15° backward with an open stand and is used when placed. At runtime, `FramePresentation` switches the mesh in a single MeshFilter based on the game states `isHeld`, `isPocketed`, and `isHeldByEnemy`. The collider and scan box dimensions change at the same time. The in-game resting rotation is zero; the tilt is built into the geometry, and both bottom contact edges sit at the same height. Update the DLL and AssetBundle together.
 
-## Regenerating from the original sources
+## Checking the result
 
-The original mug remains in `Art/Source`. To change its text label, edit it and run the exporter:
-
-```powershell
-& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python scripts/Optimize-Models.py -- --project-root .
-```
-
-The exporter recreates `Art/QuotaMug.blend`, its FBX and atlas, and the mug entry in `Art/optimization-report.json`. It overwrites manual changes to these derived files. It generates the texture by orthographically rendering the original label without lights or shadows. They are not photographs of a lit model. The editable Blender models contain packed textures and paths relative to the repository.
-
-After changing a model's complexity, adjust the profile or the decimation ratio in the exporter and rebuild in Unity. The resulting counts and dimensions are in `Builds/MoreScrapItems/asset-validation.txt`. The builder also verifies UVs, one renderer per part, one shared material, and a texture with mipmaps.
+The triangle counts and dimensions after a Unity build are in `Builds/MoreScrapItems/asset-validation.txt`. The builder also verifies UVs, one renderer per part, one shared material, the anchors, and a texture with mipmaps.
 
 ## New item
 
