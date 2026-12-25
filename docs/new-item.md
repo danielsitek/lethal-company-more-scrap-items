@@ -1,35 +1,39 @@
-# Nový model (scrap předmět)
+# Add a scrap item
 
-Příklad používá ID `CopperBell`. Stejné ID použij ve všech názvech souborů i v kódu.
+Use the same ID in filenames and code. This example uses `CopperBell`.
 
-## 1. Připrav soubory
+## 1. Prepare the assets
 
-| Co | Kam |
+| Asset | Path |
 | --- | --- |
-| Blender zdroj | `Art/CopperBell.blend` |
+| Blender source | `Art/CopperBell.blend` |
 | FBX | `Assets/MoreScrapItems/Models/CopperBell.fbx` |
-| Atlas 512 × 512 | `Assets/MoreScrapItems/Textures/CopperBellBaseColor.png` |
-| Průhledná ikona | `Assets/MoreScrapItems/Models/CopperBellIcon.png` |
+| 512 × 512 atlas | `Assets/MoreScrapItems/Textures/CopperBellBaseColor.png` |
+| Transparent icon | `Assets/MoreScrapItems/Models/CopperBellIcon.png` |
 
-Model má mít jeden mesh pojmenovaný `CopperBell`, jednu UV mapu a jeden materiál s atlasem zabaleným do `.blend`. Externí atlas musí být shodný se zabaleným a mít jméno `CopperBellBaseColor.png`. FBX vyexportuj přes `scripts/Export-Edited-Model.py -- --project-root . --model CopperBell`; skript rozpozná nový model podle názvu `.blend`. Unity `.meta` soubory ponech v repozitáři.
+Use one mesh named `CopperBell`, one UV map, and one material. Pack `CopperBellBaseColor.png` into the `.blend` and keep it identical to the external PNG.
 
-## 2. Přidej model do Unity
+From the project root, run the [Blender exporter](asset-workflow.md#editing-an-existing-model) with `--python scripts/Export-Edited-Model.py -- --project-root . --model CopperBell`. The ID must match the `.blend` filename. Commit each Unity `.meta` file with its asset.
 
-V `Assets/MoreScrapItems/Editor/MoreScrapAssetBuilder.cs`:
+## 2. Build the Unity model
 
-- Přidej `MakeModel("CopperBell", 1.0f)`; měřítko uprav podle výsledku ve hře.
-- Do `itemAssets` vlož prefab mezi prefaby a ikonu mezi ikony. Builder automaticky ověří všechny položky s příponou `.prefab`.
+Edit `Assets/MoreScrapItems/Editor/MoreScrapAssetBuilder.cs`.
 
-## 3. Zaregistruj předmět
+- Add `MakeModel("CopperBell", 1.0f)`. Adjust the scale after checking the model in game.
+- In `itemAssets`, add the prefab alongside the other prefabs and the icon alongside the other icons. The builder validates every `.prefab` entry.
 
-V `src/MoreScrapItems/Plugin.cs` přidej v `Awake` četnost a volání `Register` s unikátním `itemId`, názvem, cenou a váhou. V `Register` nastav vlastní úchop, polohu po odložení a další vlastnosti; bez polohy v ruce plugin u nového ID skončí chybou. Pro jiný vzhled po odložení doplň variantu podle `MoonFrame`.
+## 3. Register the item
 
-## 4. Sestav a ověř
+Edit `src/MoreScrapItems/Plugin.cs`.
 
-1. Zavři projekt v Unity a spusť [`./scripts/Build-Mod.ps1`](../README.md#build-the-mod). V `Builds/MoreScrapItems/asset-validation.txt` zkontroluj rozměry a počet trojúhelníků nového předmětu.
-2. Ověřený ZIP z adresáře `Builds/` importuj do testovacího profilu r2modman.
-3. Ve hře ověř texturu, ikonu, skenování, zvednutí, natočení v ruce a polohu na zemi. Pro místní test můžeš zapnout `[Development] SpawnInShipForTesting`; potom jej vypni.
+- In `Awake`, bind the spawn weight and append a `Register` call with the ID, display name, unique numeric `itemId`, value range, item weight, and spawn weight. Preserve registration order because ship saves use list positions.
+- In `Register`, set the grip, resting pose, and item properties. Registration fails if the ID has no hand position.
+- For a simple item, add `"CopperBell" => prefab.AddComponent<PhysicsProp>(),` before the default `FrameProp` case in the `id` switch that creates the prop. The default requires a configured frame grip. Follow `MoonFrame` if the placed model differs from the held model.
 
-Podrobnosti jsou v [postupu pro assety](asset-workflow.md). V multiplayeru musí mít všichni stejnou verzi DLL i AssetBundle.
+## 4. Build and test
 
-Pro veřejné vydání po testu spusť `./scripts/Prepare-Release.ps1 -Version X.Y.Z`, commitni změny včetně `release-inputs/` a odešli tag `vX.Y.Z`. Celý postup je v [návodu k vydání](release.md).
+1. Close the project in Unity and run [`./scripts/Build-Mod.ps1`](../README.md#build-the-mod). Check the dimensions and triangle count in `Builds/MoreScrapItems/asset-validation.txt`.
+2. Import the validated ZIP from `Builds/` into a test profile in r2modman. All players must use matching DLL and AssetBundle versions.
+3. Check the texture, icon, scan result, pickup, grip, and floor placement. For [local testing](spawn-testing.md), enable `SpawnInShipForTesting` under `[Development]` and disable it afterwards.
+
+For a public release, follow the [release checklist](release.md). Run `./scripts/Prepare-Release.ps1 -Version X.Y.Z` after testing and commit `release-inputs/` with the sources. Push `vX.Y.Z` only when requested.

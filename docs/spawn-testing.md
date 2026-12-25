@@ -1,68 +1,101 @@
-# Jak vytvořit předměty u postavy
+# Test item spawning and grip
 
-- V r2modman otevři profil **MoreScrapItems-Dev** a soubor `BepInEx/config/danielsitek.more-scrap-items.cfg`.
-- V části `[Development]` nastav `SpawnInShipForTesting = true` a `RunHoldingTest = false`.
-- Spusť hru přes **Start modded** a zvol **LAN → Host → Local-only**. Použij prázdnou testovací pozici. Po několika sekundách se všech sedm předmětů objeví u postavy, každá tramvaj dvakrát: v běžné i vánoční podobě. Celkem jde o deset objektů.
-- V `BepInEx/LogOutput.log` zkontroluj pro každý předmět záznamy `TEST_SPAWN_COMPLETE` a `TEST_SCAN_NODE`. Druhý záznam potvrzuje, že zásah na vrstvě `ScanNode` vede ke správnému názvu a hodnotě. Pro kontrolu popisků ve hře odstup několik metrů, podívej se na předměty a stiskni pravé tlačítko myši.
-- U tří rámečků zkontroluj `TEST_FRAME_VARIANT` s `valid=True`. Záznam uvádí materiál zobrazeného obrázku.
-- Hlášení `Ship save and late-join searches cannot find` znamená, že hra předmět při ukládání a připojení dalšího hráče nenajde. Zkontroluj, zda instance nezdědila příznak `HideAndDontSave` z LethalLib.
+## Spawn items on the ship
 
-## Automatický test úchopu
+1. Open the **MoreScrapItems-Dev** profile in r2modman. Edit `BepInEx/config/danielsitek.more-scrap-items.cfg`.
+2. Under `[Development]`, set `SpawnInShipForTesting = true` and `RunHoldingTest = false`.
+3. Select **Start modded → LAN → Host → Local-only**. Use an empty save slot. After a few seconds, expect 10 objects near the host. Each of the seven items spawns once, with a second copy of each tram for its Christmas look.
+4. Check `BepInEx/LogOutput.log` for `TEST_SPAWN_COMPLETE` and `TEST_SCAN_NODE` for every object. The latter confirms that a raycast on the `ScanNode` layer reaches the correct name and value. To verify the on-screen labels, step back a few metres, face the items, and right-click.
+5. Check all three `TEST_FRAME_VARIANT` entries for `valid=True` and the displayed picture material.
 
-Před spuštěním hry zapni také `RunHoldingTest = true`. Tramvaje kontroluj po jedné: nastav `HoldingTestItem` na `Ringhoffer240`, `Ringhoffer2172` nebo `Mazacka`, po dokončení testu hru ukonči a s další hodnotou ji spusť znovu na prázdné testovací pozici. S prázdnou hodnotou proběhne test všech předmětů. Během testu nech hráče stát a neměň aktivní slot.
+| Item | Test value |
+| --- | ---: |
+| Full mug | 80 |
+| Each rectangular frame | 135 |
+| Oval frame | 310 |
+| Each tram, either look | 165 |
 
-Hra předmět zvedne, 45 sekund ho drží a poté odloží. Během držení se každou sekundu znovu načítá nastavení `[Holding]`. U soupravy zkontroluj, že ruka drží motorový vůz zespodu s palcem na bližším boku a vlečný vůz se houpe za spřáhlo. U Mazačky má ruka držet vůz zespodu mezi podvozky ([náhled](images/mazacka-grip.jpg)). Vůz 240 má ruka držet zespodu uprostřed ([náhled](images/ringhoffer240-grip.jpg)). Porovnej soupravu s náhledy z Blenderu: [pohled hráče](images/ringhoffer2172-grip-first-person.jpg) a [obě strany](images/ringhoffer2172-grip-both-sides.jpg). Úchop můžeš ladit za běhu klíči `Ringhoffer2172GripPosition`, `Ringhoffer2172GripRotation`, `Ringhoffer2172HandRotation` a `Ringhoffer2172FingerCurl` (palec, klouby, konečky prstů ve stupních). Starší klíče `Ringhoffer2172Position` a `Ringhoffer2172Rotation` se už nepoužívají. V logu hledej `TRAM_STATE` s `valid=True` při držení i po odložení, `HOLD_TEST` s `held=True`, `DROP_TEST` s `released=True`, přehrání zvonku v `TRAM_DROP_AUDIO` a nulovou mezeru nad podlahou v `TRAM_FLOOR`.
+If the log says `Ship save and late-join searches cannot find`, the game cannot find the item when saving the ship or syncing a late joiner. Check whether the instance inherited `HideAndDontSave` from LethalLib.
 
-U tramvají nech vedle aktivního slotu alespoň jeden volný slot. Po 45 sekundách na něj test přepne, za sekundu se vrátí a po dalších dvou sekundách tramvaj odloží. Přepnutí se přenáší i na ostatní hráče. Všechny čtyři řádky `TRAM_STATE` mají mít `valid=True`.
+## Run the automated grip test
 
-| Stav | Rozsvícená světla (`lit`) | Viditelné vozy (`visible`) | Úchop (`grip`) | Vlečný vůz |
-| --- | --- | --- | --- | --- |
-| `held` | 3 | 2 | True | visí |
-| `pocketed` | 0 | 0 | False | skrytý a narovnaný |
-| `reequipped` | 3 | 2 | True | visí |
-| `placed` | 3 | 2 | False | narovnaný |
+Keep `SpawnInShipForTesting = true` and set `RunHoldingTest = true` before launch. Set `HoldingTestItem` to one ID below or leave it empty to test all items. Restart the game with an empty save slot for each new ID.
 
-U každé tramvaje zkontroluj čtyři stavy pro `Normal` a pak stejné čtyři pro `Christmas`. Skutečná podoba (`look`) se musí shodovat s požadovanou (`requested`). U soupravy test kontroluje materiál na obou vozech. Mazačka má tři světla a jeden viditelný model, takže `visible` je 1, v kapse 0. Vůz 240 má také tři světla. V běžné podobě je `visible` 1, ve vánoční 2 (vůz a výzdoba), v kapse 0. Jeho pozici ladí klíče `Ringhoffer240GripPosition` a `Ringhoffer240GripRotation`. Pozici Mazačky ladí klíče `MazackaPosition` a `MazackaRotation`. Natočení ruky a prstů mají oba vozy společné se soupravou 2172.
+Stand still and keep the active slot unchanged unless testing an interruption. The test picks up the item, holds it for 45 seconds, runs the item-specific checks, then drops it. It reloads `[Holding]` every second during the hold. Check `HOLD_TEST` for `held=True` and `DROP_TEST` for `released=True`.
 
-`TRAM_FLOOR` měří výšku ve středu celé soupravy. Po testu ještě zvedni jiný předmět a zkontroluj, že ruka používá běžnou herní animaci.
+### Trams
 
-Při ručním testu přepni několikrát přímo mezi dvěma soupravami. Paže se nesmí s každým přepnutím posunout dál. V multiplayeru se připoj až ve chvíli, kdy druhý hráč drží soupravu. Zkontroluj, že jeho ruka podpírá motorový vůz už před prvním přepnutím slotu.
+Test each tram separately. Leave an adjacent slot empty. After 45 seconds the test switches to that slot, switches back one second later, then drops the tram after two more seconds. Other players should see both switches.
 
-### Rámečky
+| `HoldingTestItem` | Expected grip | Position and rotation keys |
+| --- | --- | --- |
+| `Ringhoffer240` | [Support the centre from below](images/ringhoffer240-grip.jpg) | `Ringhoffer240GripPosition`, `Ringhoffer240GripRotation` |
+| `Ringhoffer2172` | Support the motor car from below, thumb on the near side. The trailer swings from the coupler. Check [first person](images/ringhoffer2172-grip-first-person.jpg) and [both sides](images/ringhoffer2172-grip-both-sides.jpg). | `Ringhoffer2172GripPosition`, `Ringhoffer2172GripRotation` |
+| `Mazacka` | [Support the underside between the bogies](images/mazacka-grip.jpg) | `MazackaPosition`, `MazackaRotation` |
 
-Nastav `HoldingTestItem` postupně na `MoonFrame`, `SiriusUpright` a `LordSirius`. Porovnej úchop s [náhledem z Blenderu](images/sirius-frames-grip.jpg). Palec leží vpředu na liště, prsty jsou za rámem, obrázek je vzpřímený a nezakrývá zaměřovač. Pozici ladí klíče `<ID>GripPosition` a `<ID>GripRotation`.
+All three trams share `Ringhoffer2172HandRotation` and `Ringhoffer2172FingerCurl` (thumb, knuckles, fingertips in degrees). The plugin ignores `Ringhoffer2172Position` and `Ringhoffer2172Rotation`.
 
-1. Po prvním odložení nech test rámeček znovu zvednout a odložit. Všechny čtyři řádky `FRAME_STATE` mají mít `valid=True` a stejný materiál. Při držení čekej `grip=True`, po odložení `grip=False`. Obě měření `FRAME_FLOOR` mají být nulová s přesností na desetinu milimetru.
-2. Připoj druhého hráče v době, kdy hostitel drží rámeček na šířku. Zkontroluj úchop zvenku a po odložení porovnej obrázky i hodnoty ve skenu u obou hráčů. Vývojový spawn dává oběma obdélníkovým rámečkům hodnotu 135, oválnému 310, tramvajím 165 a hrnku 80. Při další zkoušce nech hostitele držet jiný rámeček.
-3. Po skončení testu přepínej přímo mezi rámečkem a tramvají v sousedních slotech. Při přepnutí zpět musí ruka držet stejný roh rámečku a světla tramvaje v kapse zhasnout.
+Check four `TRAM_STATE` entries for `Normal`, then four for `Christmas`. Each must report `valid=True` and a `look` matching `requested`. For the 2172, the test checks both cars' materials.
 
-### Hrnek s kávou
+| State | `lit` | `grip` | `visible` for 2172 | `visible` for 240 (normal / Christmas) | `visible` for Mazacka | Trailer |
+| --- | ---: | --- | ---: | ---: | ---: | --- |
+| `held` | 3 | True | 2 | 1 / 2 | 1 | Hanging |
+| `pocketed` | 0 | False | 0 | 0 / 0 | 0 | Hidden and straight |
+| `reequipped` | 3 | True | 2 | 1 / 2 | 1 | Hanging |
+| `placed` | 3 | False | 2 | 1 / 2 | 1 | Straight |
 
-Nastav `HoldingTestItem` na `QuotaMug`. Test hrnek 45 sekund drží, pak z něj pětkrát upije a pošesté to zkusí s prázdným. Nakonec ho odloží. Porovnej úchop i pohyb s [náhledem z Blenderu](images/quota-mug-grip.jpg). Pozici ladí klíče `QuotaMugGripPosition` a `QuotaMugGripRotation`. Starší `QuotaMugPosition` a `QuotaMugRotation` se nepoužívají.
+- The Christmas 240 has separate car and decoration meshes. Check `TRAM_DROP_AUDIO` for playback and `TRAM_FLOOR` for zero clearance. The 2172 measurement uses the centre of the entire set.
+- Pick up another item and verify that the normal hand animation returns.
+- Switch directly between two 2172 sets several times. The arm must stay in the same position.
+- Join while another player holds a 2172. Their hand must support the motor car before the first slot switch.
 
-Při prvním průchodu nech hráče v klidu. Automatické pití začne jen s plným hrnkem. V dalším průchodu přepni po prvním doušku na jiný slot a počkej několik sekund. Test se musí zastavit a po návratu k hrnku musí zbývat čtyři doušky.
+### Frames
 
-1. V logu má mít všech šest řádků `MUG_GESTURE` a všech sedm řádků `MUG_STATE` `valid=True`. Hodnota plného testovacího hrnku je 80 a klesá na 70, 60, 51, 41 a 32. Řádek `MUG_CAMERA` nesmí doprovázet varování o blízké ořezové rovině. Chyba `MUG_TOTAL` znamená, že se součet šrotu nezměnil podle očekávání. Po odložení zkontroluj nulovou mezeru nad podlahou v `MUG_FLOOR`.
-2. Při pití sleduj, zda okraj hrnku dosedne k ústům, kamera ho neořízne, hledí helmy se naklání s pohledem a káva neprosakuje stěnou. Napij se i v podřepu a při pohledu hodně nahoru a dolů. Pára má být jemná a ve tmě nesmí svítit.
-3. Během pití otevři nabídku, zkus přepnout slot a hrnek odložit. Po skončení gesta musí jít přepínat i odkládat a pohled musí být rovný. Totéž zkontroluj po smrti nebo teleportaci uprostřed doušku.
-4. Připoj druhého hráče. Musí vidět gesto, slyšet srkání a mít stejnou hladinu i cenu. Musí přečíst potisk a prsty nesmí procházet uchem. Pak ho připoj až ve chvíli, kdy je hrnek napůl vypitý.
-5. Přines nový hrnek do lodi a upij ještě před prvním odložením. Součet sebraného šrotu musí u obou hráčů klesnout o stejnou částku jako cena hrnku. Polož ho a nech ho zvednout druhého hráče. Hladina a cena se nesmí změnit. V dalším kole vynes stejný hrnek ven, upij, vrať ho na loď a znovu upij. Po každém kroku zkontroluj, že se u žádného hráče nezměnil součet sebraného šrotu.
-6. Ulož loď s plným, napůl vypitým a prázdným hrnkem a s vozem 240 ve vánoční podobě. Po načtení se nesmí změnit hladina, cena ani podoba vozu. Hrnek z pozice uložené ve verzi 0.1.0 má být plný a mít původní cenu.
-7. Zkontroluj, že hrnek stojí na podlaze po vygenerování na měsíci, po běžném odložení, po smrti hráče i po teleportaci.
+Test `MoonFrame`, `SiriusUpright`, and `LordSirius` in turn. Compare the [Blender preview](images/sirius-frames-grip.jpg) with the in-game grip. The thumb rests on the front rail, fingers stay behind the frame, and the upright picture leaves the crosshair clear. Adjust `<ID>GripPosition` and `<ID>GripRotation`.
 
-## Podoba tramvají podle období
+1. Let the test pick up and drop the frame twice. All four `FRAME_STATE` entries must show `valid=True` and the same material. Expect `grip=True` while held and `grip=False` after each drop. Both `FRAME_FLOOR` readings must be within 0.1 mm of zero.
+2. Join as a second player while the host holds the landscape frame. Check the grip from the other player's view. After the drop, compare pictures and scan values on both clients. Repeat with a different frame.
+3. After the test, switch directly between a frame and a tram in adjacent slots. The hand must return to the same corner of the frame and the pocketed tram's lights must turn off.
 
-Vývojový spawn vytvoří vždy obě podoby bez ohledu na datum. Losování proto ověř na novém šrotu na měsíci. Rozhoduje datum a nastavení hostitele.
+### Coffee mug
 
-1. V části `[Spawn]` nastav `Ringhoffer240Rarity`, `Ringhoffer2172Rarity` a `MazackaRarity` na 1000.
-2. V částech `[Ringhoffer240]`, `[Ringhoffer2172]` a `[Mazacka]` nastav `ChristmasChanceInSeason` i `ChristmasChanceOffSeason` na 100. Spusť hru a ověř, že všechny nově vygenerované tramvaje na měsíci jsou vánoční.
-3. Ukonči hru, změň všech šest šancí na 0 a spusť ji znovu. Nové tramvaje na měsíci mají mít běžnou podobu.
+Set `HoldingTestItem` to `QuotaMug`. After the 45-second hold, the test takes five sips, tries once more with the empty mug, then drops it. Compare the grip and motion with the [Blender preview](images/quota-mug-grip.jpg). Adjust `QuotaMugGripPosition` and `QuotaMugGripRotation`. The plugin ignores `QuotaMugPosition` and `QuotaMugRotation`.
 
-## Další kontroly
+**First run.** Stand still and start with a full mug. Automatic drinking requires all five sips.
 
-- Druhý hráč vidí stejnou podobu, i když se připojí později a má jiné nastavení šancí.
-- Na nové testovací pozici ulož v lodi obě podoby všech tří tramvají. Před dalším spuštěním vypni vývojový spawn a nastav všech šest šancí na 0. Po načtení stejné pozice má v lodi od každé tramvaje zůstat jedna běžná a jedna vánoční. Starší vývojové verze neukládaly podobu soupravy, takže se hodnoty v jejich uložených hrách mohou při načtení posunout.
-- Načti pozici uloženou ve verzi 0.1.0 s vozem 240 v lodi. Vůz má mít běžnou podobu a všechny předměty původní hodnotu.
-- Vánoční podoba má v inventáři vlastní ikonu a ve skenu název „Christmas Mazacka tram“, „Christmas Ringhoffer 2172 tram“ nebo „Christmas Ringhoffer 240 tram“.
+- Expect `valid=True` on all six `MUG_GESTURE` and seven `MUG_STATE` entries. The values must follow 80 → 70 → 60 → 51 → 41 → 32 → 32, including the empty attempt.
+- No near-plane warning should follow `MUG_CAMERA`. A `MUG_TOTAL` error means the collected scrap total changed unexpectedly. After the drop, `MUG_FLOOR` must show zero clearance.
 
-Po testu vypni `SpawnInShipForTesting` i `RunHoldingTest` a vymaž hodnotu `HoldingTestItem`. Vrať původní nastavení tramvají. Výchozí hodnoty jsou `Ringhoffer240Rarity = 12`, `Ringhoffer2172Rarity = 12` a `MazackaRarity = 12` v části `[Spawn]` a `ChristmasChanceInSeason = 95` a `ChristmasChanceOffSeason = 5` v každé z částí `[Ringhoffer240]`, `[Ringhoffer2172]` a `[Mazacka]`.
+**Second run.** Switch slots after the first sip and wait a few seconds. The test must stop. Switch back and verify that four sips remain.
+
+**Manual checks**
+
+1. Drink standing, crouching, and looking sharply up and down. The rim must reach the mouth without camera clipping. The visor must tilt with the view, coffee must stay inside the mug, and steam must be faint and dark in unlit areas.
+2. Open the menu, try switching slots, and try dropping the mug mid-sip. After the gesture, the view must level out and both controls must work. Repeat after death or teleportation mid-sip.
+3. Have a second player check the gesture, sip sound, and readable print. The coffee level and value must match on both clients. Fingers must not clip through the handle. Repeat with the second player joining when the mug is partly empty.
+4. Bring a new mug aboard and drink before the first drop. Both players' collected scrap totals must decrease by the same amount as the mug's value. Drop it and have the second player pick it up. The level and value must stay unchanged.
+5. In the next round, take the same mug outside, drink, return it to the ship, and drink again. Check after each step that neither player's collected scrap total changed.
+6. Save the ship with full, partly empty, and empty mugs and a Christmas 240. Reload and verify each level, value, and the tram's look. A mug from a 0.1.0 save must load full at its saved value.
+7. Check floor contact after a moon spawn, a normal drop, death, and teleportation.
+
+## Test seasonal tram selection
+
+Development spawns force both looks. Test selection on newly generated moon scrap. The host's date and settings apply.
+
+1. Under `[Spawn]`, set `Ringhoffer240Rarity`, `Ringhoffer2172Rarity`, and `MazackaRarity` to `1000`.
+2. Under each of `[Ringhoffer240]`, `[Ringhoffer2172]`, and `[Mazacka]`, set `ChristmasChanceInSeason` and `ChristmasChanceOffSeason` to `100`. Launch the game. Every new tram on the moon must have the Christmas look.
+3. Quit, set all six chances to `0`, and restart. Every new tram on the moon must have the normal look.
+
+### Multiplayer, saves, and icons
+
+- A late joiner with different chances must see the same looks as the host.
+- In a new slot, save both looks of all three trams aboard the ship. Disable development spawning and set all six chances to `0` before restarting. Reload the slot. Each type must still have one normal and one Christmas tram. Older development builds omitted the 2172 look, which can shift item values on load.
+- Load a 0.1.0 save with a 240 aboard. Expect the normal look and all original item values.
+- Each Christmas tram must have its own inventory icon and scan name. Expect `Christmas Mazacka tram`, `Christmas Ringhoffer 2172 tram`, or `Christmas Ringhoffer 240 tram`.
+
+## Restore the profile
+
+Set `SpawnInShipForTesting` and `RunHoldingTest` to `false` and clear `HoldingTestItem`. Restore the original tram settings. For a default profile, use these values.
+
+- `[Spawn]` — `Ringhoffer240Rarity = 12`, `Ringhoffer2172Rarity = 12`, and `MazackaRarity = 12`.
+- `[Ringhoffer240]`, `[Ringhoffer2172]`, and `[Mazacka]` — `ChristmasChanceInSeason = 95` and `ChristmasChanceOffSeason = 5` in each section.

@@ -2,8 +2,11 @@
 
 Start with [README.md](README.md) for the project layout, setup, builds, and release process.
 
+Write documentation and instructions in concise, unambiguous English. Preserve exact identifiers, commands, and log messages.
+
 - [docs/new-item.md](docs/new-item.md): add another scrap item.
 - [docs/asset-workflow.md](docs/asset-workflow.md): edit Blender models, export FBX, and rebuild Unity assets.
+- [docs/spawn-testing.md](docs/spawn-testing.md): test spawning, grips, multiplayer sync, and saves.
 - [docs/release.md](docs/release.md): prepare, publish, verify, and retry a release.
 - [docs/validation.md](docs/validation.md): completed checks and their limits.
 - [packaging/README.md](packaging/README.md): player-facing mod description, installation, and configuration.
