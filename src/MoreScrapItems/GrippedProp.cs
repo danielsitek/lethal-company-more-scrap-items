@@ -12,6 +12,19 @@ public abstract class GrippedProp : PhysicsProp
 
     public void Configure(HandGrip handGrip) => grip = handGrip;
 
+    public override void OnNetworkSpawn()
+    {
+        base.OnNetworkSpawn();
+        FloorPlacement.CheckSpawn(this);
+    }
+
+    public override void InitializeAfterPositioning()
+    {
+        base.InitializeAfterPositioning();
+        if (floorYRot == -1 && !isHeld && !isHeldByEnemy)
+            targetFloorPosition = FloorPlacement.SpawnTarget(this, targetFloorPosition);
+    }
+
     public override void PocketItem()
     {
         // Release before the next item can read the same arm in its LateUpdate.

@@ -73,7 +73,8 @@ public sealed class Plugin : BaseUnityPlugin
         Register("SiriusUpright", "Sírius portrait", 71006, 90, 180, 1.06f, uprightRarity.Value);
         Register("LordSirius", "Lord Sírius", 71007, 220, 400, 1.06f, lordRarity.Value);
         HeadLean.Track();
-        MugFloor.Track();
+        DropHeight.Track();
+        On.RoundManager.SpawnScrapInLevel += FloorPlacement.SpawnScrap;
         On.RoundManager.DespawnPropsAtEndOfRound += CoffeeMugProp.EndRound;
         On.StartOfRound.SyncShipUnlockablesClientRpc += ShipScrapValues.Sync;
         Logger.LogInfo($"More Scrap Items {Version} registered: {string.Join(", ", registered.Select(item => item.itemName))}.");
@@ -141,7 +142,10 @@ public sealed class Plugin : BaseUnityPlugin
         var sound = MakeSound(id, id == "QuotaMug" ? 1700f : 650f);
         item.grabSFX = sound; item.dropSFX = sound; item.pocketSFX = sound;
         item.restingRotation = Vector3.zero;
-        item.verticalOffset = collider.size.y / 2;
+        // In Unity the picture and the right side of each tram (nose along -X) face +Z.
+        // v81 adds 90 degrees to the dropper's yaw before applying floorYOffset.
+        if (IsFrame(id) || IsTram(id)) item.floorYOffset = 90;
+        item.verticalOffset = collider.size.y / 2 - collider.center.y;
         FrameGrip.Poses.TryGetValue(id, out var frameGrip);
         item.positionOffset = frameGrip?.ItemPosition ?? id switch {
             "QuotaMug" => MugGrip.ItemPosition,
@@ -168,8 +172,6 @@ public sealed class Plugin : BaseUnityPlugin
             if (bell == null) throw new InvalidOperationException("Missing tram bell; update DLL and asset bundle together.");
             item.dropSFX = bell;
             item.clinkAudios = new[] { bell };
-            // The game lifts discarded props approximately 4 cm above their resting offset.
-            item.verticalOffset = collider.size.y / 2 - collider.center.y - .04f;
         }
         item.spawnPrefab = prefab;
         PhysicsProp prop = id switch {
@@ -182,6 +184,8 @@ public sealed class Plugin : BaseUnityPlugin
         // Multi-part models name the main mesh after the item.
         var mainRenderer = renderers.FirstOrDefault(renderer => renderer.name == id) ?? renderers[0];
         prop.itemProperties = item; prop.grabbable = true; prop.grabbableToEnemies = true;
+        // Keep the spawn rotation until a player drops the item and supplies a yaw.
+        prop.floorYRot = -1;
         prop.propBody = body; prop.propColliders = new Collider[] { collider }; prop.mainObjectRenderer = mainRenderer;
         var scanner = new GameObject("ScanNode"); scanner.transform.SetParent(prefab.transform, false);
         scanner.layer = LayerMask.NameToLayer("ScanNode"); scanner.transform.localPosition = collider.center;
@@ -194,7 +198,7 @@ public sealed class Plugin : BaseUnityPlugin
         scan.maxRange = 13; scan.minRange = 1; scan.requiresLineOfSight = true;
         if (id == "QuotaMug" || IsFrame(id))
             prefab.AddComponent<MaterialVariant>().Configure(prop, mainRenderer, LoadMaterialVariants(id));
-        if (prop is CoffeeMugProp mug) ConfigureMug(mug, item, visual, collider);
+        if (prop is CoffeeMugProp mug) ConfigureMug(mug, item, visual);
         if (prop is SeasonalTramProp)
         {
             // Keeps the look across saves. Items already released without it (mug, landscape frame, Ringhoffer 240) must
@@ -222,9 +226,8 @@ public sealed class Plugin : BaseUnityPlugin
             var placed = assets.LoadAsset<GameObject>($"Assets/MoreScrapItems/Prefabs/{id}Placed.prefab");
             if (placed == null) throw new InvalidOperationException($"Missing placed model of {id}; update DLL and asset bundle together.");
             var placedBox = placed.GetComponent<BoxCollider>();
-            // The game raises a discarded prop by about 4 cm after applying verticalOffset.
             // Leave 0.1 mm clearance for the final rotation of the placed frame in v81.
-            item.verticalOffset = placedBox.size.y / 2 - placedBox.center.y - .04f + .0001f;
+            item.verticalOffset = placedBox.size.y / 2 - placedBox.center.y + .0001f;
             prefab.AddComponent<FramePresentation>().Configure(prop, visual.GetComponentInChildren<MeshFilter>(),
                 model, placed, collider, scanCollider);
             ((FrameProp)prop).Configure(AddGrip(prefab, id));
@@ -235,7 +238,7 @@ public sealed class Plugin : BaseUnityPlugin
         Logger.LogInfo($"Registered {item.itemName}; value {item.minValue}-{item.maxValue}; rarity {rarity}.");
     }
 
-    private void ConfigureMug(CoffeeMugProp mug, Item item, GameObject visual, BoxCollider collider)
+    private void ConfigureMug(CoffeeMugProp mug, Item item, GameObject visual)
     {
         var parts = visual.GetComponentsInChildren<Transform>(true);
         Transform Part(string name) => parts.FirstOrDefault(part => part.name == name)
@@ -250,7 +253,6 @@ public sealed class Plugin : BaseUnityPlugin
 
         // One click drinks; the mug never stays switched on.
         item.automaticallySetUsingPower = false;
-        item.verticalOffset = collider.size.y / 2 - collider.center.y;      // see MugFloor
         MugMotion.SetHold(item.positionOffset, item.rotationOffset);
         var prefab = mug.gameObject;
         var disc = prefab.AddComponent<CoffeeDisc>();
@@ -352,19 +354,23 @@ public sealed class Plugin : BaseUnityPlugin
             tests.Add((item, seasonal ? SeasonalTramProp.Look.Normal : SeasonalTramProp.Look.None));
             if (seasonal) tests.Add((item, SeasonalTramProp.Look.Christmas));
         }
-        // 40 cm apart, or closer when there are many, so that the row still fits in the ship.
-        var spacing = Mathf.Min(.4f, 2.8f / (tests.Count - 1));
-        for (int index = 0; index < tests.Count; index++)
+        var player = playerController.transform;
+        var rotation = Quaternion.LookRotation(-player.forward);
+        int slot = 0;
+        foreach (var (item, look) in tests)
         {
-            var (item, look) = tests[index];
-            var player = playerController.transform;
-            // Items spawn unrotated and the trams are long in world X, so the row runs along world Z.
-            var rowOffset = (index - (tests.Count - 1) * .5f) * spacing;
-            var instance = Instantiate(item.spawnPrefab, player.position + player.forward * 1.5f + Vector3.forward * rowOffset + Vector3.up, Quaternion.identity);
+            if (!FloorPlacement.TryShipSlot(player, item, rotation, ref slot, out var position))
+            {
+                Logger.LogError($"No clear ship floor for {item.itemName}. Restart the test facing the open aisle.");
+                break;
+            }
+            var instance = Instantiate(item.spawnPrefab, position + Vector3.up * .1f, rotation, StartOfRound.Instance.elevatorTransform);
             var prop = instance.GetComponent<PhysicsProp>();
             (prop as SeasonalTramProp)?.ForceLook(look);
             instance.GetComponent<Unity.Netcode.NetworkObject>().Spawn();
             prop.SetScrapValue((item.minValue + item.maxValue) / 2);
+            // Register the price and collection day together with the ship flags.
+            playerController.SetItemInElevator(true, true, prop);
             spawned.Add((prop, look));
             Logger.LogInfo("TEST_SPAWN_COMPLETE " + TitleOf(prop));
         }
@@ -432,12 +438,14 @@ public sealed class Plugin : BaseUnityPlugin
                 if (!HoldingMug(playerController, mug)) yield break;
             }
             if (playerController.currentlyHeldObjectServer != prop) yield break;
+            var dropper = playerController.transform.position;
             playerController.DiscardHeldObject();
             yield return new WaitForSeconds(.7f);
             if (IsTram(prop.itemProperties.name))
                 Logger.LogInfo($"TRAM_DROP_AUDIO clip={prop.itemProperties.dropSFX?.name}; playing={prop.GetComponent<AudioSource>().isPlaying}");
             yield return new WaitForSeconds(1.3f);
             Logger.LogInfo($"DROP_TEST {TitleOf(prop)}: released={!prop.isHeld && prop.parentObject == null}");
+            LogDropFacing(prop, dropper);
             LogFrameState(prop, "placed");
             LogTramState(prop, "placed", requestedLook);
             if (prop is CoffeeMugProp || IsTram(prop.itemProperties.name))
@@ -465,14 +473,24 @@ public sealed class Plugin : BaseUnityPlugin
                 Logger.LogInfo($"REGRAB_TEST {TitleOf(prop)}: held={prop.isHeld && playerController.currentlyHeldObjectServer == prop}");
                 LogFrameState(prop, "held");
                 yield return new WaitForSeconds(8);
+                dropper = playerController.transform.position;
                 playerController.DiscardHeldObject();
                 yield return new WaitForSeconds(2);
+                LogDropFacing(prop, dropper);
                 LogFrameState(prop, "placed");
             }
         }
     }
 
     private static string TitleOf(PhysicsProp prop) => prop is SeasonalTramProp tram ? tram.Title : prop.itemProperties.itemName;
+
+    private void LogDropFacing(PhysicsProp prop, Vector3 dropper)
+    {
+        if (prop is not (FrameProp or LitTramProp)) return;
+        var direction = Vector3.ProjectOnPlane(dropper - prop.transform.position, Vector3.up);
+        float angle = Vector3.Angle(prop.transform.forward, direction);
+        Logger.LogInfo($"DROP_FACING {TitleOf(prop)}: angle={angle:F1}; upright={Vector3.Dot(prop.transform.up, Vector3.up) > .999f}");
+    }
 
     private static bool ScanRayHitsNode(ScanNodeProperties node)
     {

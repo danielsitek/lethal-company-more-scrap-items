@@ -2,6 +2,24 @@
 
 Each entry describes the build tested on that date. Use the [test guide](spawn-testing.md) for current checks and the [release checklist](release.md) to refresh `release-inputs/` before publishing.
 
+## Floor placement and ship inventory — 2026-12-25
+
+Tests used a local v81 LAN host, copies of `MoreScrapItems-Dev`, separate saves and a temporary test plugin at 2× speed. See the [placement and round checks](spawn-testing.md#check-placement-and-round-transitions).
+
+- The old test row put the landscape frame in `ShipInside` and the mug in `GiantCylinderMagnet`. With floor checks, all 10 test spawns cleared the ship geometry and passed `TEST_SCAN_NODE`.
+- The host picked up and discarded each item at one of three headings. All three pictures and the right sides of all six tram variants pointed towards the dropper (horizontal dot product 1.000). The mug stayed upright. Renderer clearance on the ship was within 0.2 mm for all 10 drops.
+- At spawn weight 1000 per item, Experimentation seed `15386223` generated nine mod items. A 240 intersected a sloping `StairCollider` before the slope correction. Repeating the seed raised its centre by 11 mm. All nine cleared the scenery with a 2 mm inset on the collision boxes. A separate spawn test placed all seven models 3 cm and 17 cm from a temporary wall. All 14 cleared it.
+- The host saved 10 items aboard in each of two slots. At the Company Building the test used the game's counter and server sale methods. The sale removed all 10 and earned 495 credits. On Experimentation the test teleported the player outside with each item and dropped it. All 10 had `isInShipRoom=False`. After each departure the ship was empty in orbit. Restarting with test spawning disabled restored neither set. The item IDs, mug sips and 240 looks keys were absent.
+- A separate reload with cargo aboard put one 240 below the deck at Y = −0.905 m. With a short second ray above the wheels, a backup with the same placement restored that tram at Y = 0.241 m. All 10 objects rested on `ShipInside` at the original positions and prices.
+- The Release build and ZIP validation passed. Sale and departure tests preceded the final clearance and reload adjustments. No second client, bell interaction, full map survey or test with other gameplay mods was included. Repeated drops can still overlap other scrap. A blocked moon spawn keeps its original point if no nearby position fits.
+
+### PR #13 follow-up
+
+- The test plugin lowered all six saved tram positions by 4 cm to simulate the old floor offset. All six reloaded on the deck at their original prices with zero measured clearance.
+- With a temporary wall 50 cm to the player's left or right, the 2172 shifted 10 cm away from the wall and kept its right side facing the player. Without a wall the host dropped it directly ahead. None of the three drops intersected the scenery.
+- A 240 dropped across a 2.33° test ramp and across the sloping stair collider on Experimentation cleared both surfaces. The centre was about 11 mm above each surface, consistent with contact at the uphill end.
+- Setting the ship flags directly caused five `MUG_TOTAL` errors. Calling `SetItemInElevator` after assigning the test price fixed the totals. A raised seam on the ship initially lifted the mug by 34 mm. After limiting the lift to sloping surfaces, all six gestures and seven states passed, with no total errors and zero floor clearance.
+
 ## Quota mug, drinking, and seven prints — 2026-12-25
 
 ### macOS without Unity or the game

@@ -17,6 +17,15 @@
 
 If the log says `Ship save and late-join searches cannot find`, the game cannot find the item when saving the ship or syncing a late joiner. Check whether the instance inherited `HideAndDontSave` from LethalLib.
 
+## Check placement and round transitions
+
+1. Face the open aisle during test spawning. Check that the mug, frames and trams all rest on the floor, clear of the walls and ship equipment. If the log reports `No clear ship floor`, restart with more space in front of the host.
+2. Pick up each item and drop it on clear floor. Turn and repeat. The mug should stay upright. Pictures should face you with the stand behind them. Each tram should show its right side, with the headlight to your right. In the automated test, expect `DROP_FACING` with `upright=True` and an angle close to zero for frames and trams.
+3. Save in orbit. Disable `SpawnInShipForTesting` and `RunHoldingTest` before restarting. The development option creates **new** copies on every game launch. Verify the original items are still aboard.
+4. On Experimentation, inspect newly generated items near walls, shelves and stairs. Check both ends of the 2172 and the back of each frame. Raise spawn weights temporarily for a larger sample. Drop the 2172 with a wall about 50 cm to your left, then to your right. It should shift away from the wall. Drop a 240 across a gentle slope and check that its uphill end clears the floor.
+5. Leave some ship items outside, keeping one as a control aboard. Return alive and depart. Wait for the ship to reach orbit, then check the cargo before and after a restart. Only the retained item should remain from the test set.
+6. Repeat with a fresh set at the Company Building. Wait for the sale and the credit increase before departing. Check the ship in orbit and after reloading. Sold items must stay gone.
+
 ## Run the automated grip test
 
 Keep `SpawnInShipForTesting = true` and set `RunHoldingTest = true` before launch. Set `HoldingTestItem` to one ID below or leave it empty to test all items. Restart the game with an empty save slot for each new ID.
