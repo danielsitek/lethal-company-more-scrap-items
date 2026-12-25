@@ -183,6 +183,8 @@ public sealed class Plugin : BaseUnityPlugin
         // Multi-part models name the main mesh after the item.
         var mainRenderer = renderers.FirstOrDefault(renderer => renderer.name == id) ?? renderers[0];
         prop.itemProperties = item; prop.grabbable = true; prop.grabbableToEnemies = true;
+        // Keep the spawn rotation until a player drops the item and supplies a yaw.
+        prop.floorYRot = -1;
         prop.propBody = body; prop.propColliders = new Collider[] { collider }; prop.mainObjectRenderer = mainRenderer;
         var scanner = new GameObject("ScanNode"); scanner.transform.SetParent(prefab.transform, false);
         scanner.layer = LayerMask.NameToLayer("ScanNode"); scanner.transform.localPosition = collider.center;
@@ -351,16 +353,19 @@ public sealed class Plugin : BaseUnityPlugin
             tests.Add((item, seasonal ? SeasonalTramProp.Look.Normal : SeasonalTramProp.Look.None));
             if (seasonal) tests.Add((item, SeasonalTramProp.Look.Christmas));
         }
-        // 40 cm apart, or closer when there are many, so that the row still fits in the ship.
-        var spacing = Mathf.Min(.4f, 2.8f / (tests.Count - 1));
-        for (int index = 0; index < tests.Count; index++)
+        var player = playerController.transform;
+        var rotation = Quaternion.LookRotation(-player.forward);
+        int slot = 0;
+        foreach (var (item, look) in tests)
         {
-            var (item, look) = tests[index];
-            var player = playerController.transform;
-            // Items spawn unrotated and the trams are long in world X, so the row runs along world Z.
-            var rowOffset = (index - (tests.Count - 1) * .5f) * spacing;
-            var instance = Instantiate(item.spawnPrefab, player.position + player.forward * 1.5f + Vector3.forward * rowOffset + Vector3.up, Quaternion.identity);
+            if (!FloorPlacement.TryShipSlot(player, item, rotation, ref slot, out var position))
+            {
+                Logger.LogError($"No clear ship floor for {item.itemName}. Restart the test facing the open aisle.");
+                break;
+            }
+            var instance = Instantiate(item.spawnPrefab, position + Vector3.up * .1f, rotation, StartOfRound.Instance.elevatorTransform);
             var prop = instance.GetComponent<PhysicsProp>();
+            prop.isInElevator = prop.isInShipRoom = true;
             (prop as SeasonalTramProp)?.ForceLook(look);
             instance.GetComponent<Unity.Netcode.NetworkObject>().Spawn();
             prop.SetScrapValue((item.minValue + item.maxValue) / 2);
