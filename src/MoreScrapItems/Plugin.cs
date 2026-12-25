@@ -133,7 +133,7 @@ public sealed class Plugin : BaseUnityPlugin
         item.verticalOffset = collider.size.y / 2;
         item.positionOffset = id switch {
             "QuotaMug" => new Vector3(.015f,.22f,-.02f),
-            "Ringhoffer240" => new Vector3(-.02f,.054f,.023f),
+            "Ringhoffer240" => new Vector3(.003f,.054f,.022f),
             "Ringhoffer2172" => new Vector3(-.278f,.052f,.034f),
             "Mazacka" => new Vector3(-.02f,.054f,.023f),
             _ => new Vector3(.18f,.24f,0)
@@ -151,7 +151,8 @@ public sealed class Plugin : BaseUnityPlugin
         item.itemIcon = assets.LoadAsset<Sprite>($"Assets/MoreScrapItems/Models/{id}Icon.png");
         if (IsTram(id))
         {
-            var bell = assets.LoadAsset<AudioClip>("Assets/MoreScrapItems/Audio/Ringhoffer240Bell.wav");
+            // The 240 has a gong of its own; the bell first made for it stays with the other two.
+            var bell = assets.LoadAsset<AudioClip>($"Assets/MoreScrapItems/Audio/Ringhoffer240{(id == "Ringhoffer240" ? "Gong" : "Bell")}.wav");
             if (bell == null) throw new InvalidOperationException("Missing tram bell; update DLL and asset bundle together.");
             item.dropSFX = bell;
             item.clinkAudios = new[] { bell };
