@@ -284,8 +284,9 @@ public sealed class Plugin : BaseUnityPlugin
         {
             var (item, look) = tests[index];
             var player = playerController.transform;
-            var lateralOffset = (index - (tests.Count - 1) * .5f) * .6f;
-            var instance = Instantiate(item.spawnPrefab, player.position + player.forward * 1.5f + player.right * lateralOffset + Vector3.up, Quaternion.identity);
+            // Items spawn unrotated and the trams are long in world X, so the row runs along world Z.
+            var rowOffset = (index - (tests.Count - 1) * .5f) * .4f;
+            var instance = Instantiate(item.spawnPrefab, player.position + player.forward * 1.5f + Vector3.forward * rowOffset + Vector3.up, Quaternion.identity);
             var prop = instance.GetComponent<PhysicsProp>();
             (prop as SeasonalTramProp)?.ForceLook(look);
             instance.GetComponent<Unity.Netcode.NetworkObject>().Spawn();
@@ -300,7 +301,7 @@ public sealed class Plugin : BaseUnityPlugin
             if (!discoverable.Contains(prop))
                 Logger.LogError($"Ship save and late-join searches cannot find {TitleOf(prop)}.");
             if (prop is SeasonalTramProp tram && !MatchesLook(tram, requestedLook))
-                Logger.LogError($"Expected {requestedLook} {prop.itemProperties.itemName}, got {tram.CurrentLook} with renderer {tram.mainObjectRenderer?.name} and material {tram.mainObjectRenderer?.sharedMaterial.name}.");
+                Logger.LogError($"Expected {requestedLook} {prop.itemProperties.itemName}, got {tram.CurrentLook} with renderer {tram.mainObjectRenderer?.name} and material {tram.mainObjectRenderer?.sharedMaterial?.name}.");
             var expectedTitle = requestedLook == SeasonalTramProp.Look.Christmas
                 ? "Christmas " + prop.itemProperties.itemName : prop.itemProperties.itemName;
             var node = prop.GetComponentInChildren<ScanNodeProperties>();
@@ -459,9 +460,10 @@ public sealed class Plugin : BaseUnityPlugin
         string look = tram.itemProperties.name + (requested == SeasonalTramProp.Look.Christmas ? ChristmasSuffix : "");
         var renderer = tram.mainObjectRenderer;
         if (tram.CurrentLook != requested || renderer == null || !renderer.gameObject.activeInHierarchy) return false;
-        return tram is TramSetProp
-            ? tram.GetComponentsInChildren<MeshRenderer>(true).All(car => car.sharedMaterial.name == look + "Atlas")
-            : renderer.name == look;
+        if (tram is not TramSetProp) return renderer.name == look;
+        var cars = tram.GetComponentsInChildren<MeshRenderer>(true);
+        return cars.Length == tram.VisibleParts &&
+            cars.All(car => car.sharedMaterial != null && car.sharedMaterial.name == look + "Atlas");
     }
 
     private void LogTramState(PhysicsProp prop, string expected, SeasonalTramProp.Look requestedLook)
