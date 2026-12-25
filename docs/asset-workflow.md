@@ -3,10 +3,16 @@
 ## Editing an existing model
 
 1. Open the matching `.blend` in `Art/`. It contains the optimized mesh, the UV map, and the packed texture atlas. Keep the model's origin, scale, and axes.
-2. The main atlases in `Assets/MoreScrapItems/Textures` are `QuotaMugBaseColor.png`, `MoonFrameBaseColor.png`, `Ringhoffer240BaseColor.png`, `Ringhoffer2172BaseColor.png` and `Ringhoffer2172Emissive.png`, plus `BaseColor` and `Emissive` for both `Mazacka` and `MazackaChristmas`. Keep the UV mapping when editing an atlas. Save the change both to the external PNG and to the texture packed in the `.blend`.
+2. Keep the UV mapping when editing an atlas in `Assets/MoreScrapItems/Textures`. For textures packed in a model, save the change to both the external PNG and the packed copy. The [Christmas atlases for the 2172](#christmas-look-of-the-2172) are external PNGs only. Keep the everyday `BaseColor` and `Emissive` textures packed in `Ringhoffer2172.blend`.
 3. After manually changing a saved `.blend`, run the export command below. It keeps the edited mesh and overwrites the matching FBX in `Assets/MoreScrapItems/Models`; the existing `.meta` is left untouched. The export uses meters, forward `-Z`, and up `Y`.
 4. In Unity, rebuild the bundle and then the installation ZIP as described in the main README.
 5. In a clean development profile, check size, materials, scanning, pickup, grip, and dropping. A geometry change may require new `[Holding]` values and resting rotations.
+
+| Atlas filename prefix | Textures | Storage |
+| --- | --- | --- |
+| `QuotaMug`, `MoonFrame`, `Ringhoffer240` | `BaseColor.png` | External PNG and packed copy |
+| `Ringhoffer2172`, `Mazacka`, `MazackaChristmas` | `BaseColor.png`, `Emissive.png` | External PNGs and packed copies |
+| `Ringhoffer2172Christmas` | `BaseColor.png`, `Emissive.png` | External PNGs only |
 
 For an edited mug, run from the project root:
 
@@ -29,6 +35,8 @@ Run these commands from the project root. **Skip the first command after manual 
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python scripts/Export-Edited-Model.py -- --project-root . --model Ringhoffer2172
 ```
 
+To regenerate only the Christmas atlases and icon, add `--look Christmas` to the first command. For texture or icon changes alone, skip the FBX export and rebuild the Unity bundle and installation ZIP.
+
 The model has 3,992 triangles. The truck mechanics are painted on the atlas to give the tram the appearance of a hand-held toy.
 
 - Geometry is written in real meters and scaled once at the end; `LENGTH` (1.094 m over the couplers) sets the finished size. After changing it or the shape, update `EXPECTED_SIZE` in `Export-Edited-Model.py`, and `Ringhoffer2172Length` in `MoreScrapAssetBuilder.cs` if the length changed.
@@ -41,6 +49,17 @@ The model has 3,992 triangles. The truck mechanics are painted on the atlas to g
 - Keep five visible, selectable empties named `TrailerPivot`, `LightHeadlight`, `LightHeadlightTarget`, `LightMotorSaloon` and `LightTrailerSaloon`. The headlight and target must occupy different positions. The exporter includes them in the FBX, and `AddTramLights` in the Unity builder places HDRP lights there. The Blender lights are only a preview. Tune brightness and range in `AddTramLights`, and the glow in `AddEmission`.
 
 The builder puts the prefab with its lights into the bundle. The game hides only the renderers of a pocketed item, so `LitTramProp` turns the lights off in the inventory and back on when the tram is taken out or dropped.
+
+#### Christmas look of the 2172
+
+Both looks share the model, the UV map and `Ringhoffer2172.fbx`; only the atlases, the glow and the icon differ. There is no separate `.blend`. `--look Christmas` writes `Ringhoffer2172ChristmasBaseColor.png`, `Ringhoffer2172ChristmasEmissive.png` and `Ringhoffer2172ChristmasIcon.png` and leaves the everyday files alone.
+
+- After changing the layout of the atlas, run the generator for both looks and export the FBX again. The two pairs of atlases must match the same UV map.
+- The `eave` region unrolls half of a roof edge, so a garland runs round the rounded ends without smearing. Its lowest rows belong to the trailer, the rest to the motor car.
+- The decoration follows photos of the Prague Christmas fleet. The motor car takes its garlands with red and gold baubles, the curtain of warm lights, the lit crest on the roof lamp box and the sign "Vyhlídková jízda Prahou" from cars [2210](https://dopravacek.eu/2021/11/27/i-v-letosnim-roce-vypravil-dpp-do-prazskych-ulic-flotilu-vanocnich-vozu-dohromady-je-zdobi-vice-nez-13-tisic-svetylek/) and [2272](https://mhd86.cz/2026/12/02/vanocni-flotila-dpp-je-v-provozu-do-prazskych-ulic-vyjelo-deset-vozidel-a-souprav/). Trailer 1419 itself ran decorated in December 2026 behind 2272, with cold white strings round the red panels and a warm one along the roof. The transport company leaves historic cars [without a wrap](https://www.dpp.cz/spolecnost/pro-media/tiskove-zpravy/detail/278_2826-dpp-tuto-sobotu-rozsviti-vanocni-vozy-novinkami-jsou-nazdobena-stanice-metra-krizikova-a-prani-deti-z-detskych-domovu), so the livery stays.
+- No photo of 2172 with this decoration was found, and the end panel of the trailer was not visible in any. The sprigs there are estimated. The star on the roof and the window stickers are left out because the model has no surface for them.
+- The garland and the sprig are Gemini images on a magenta background, `christmas_garland.png` and `christmas_sprig.png` in `Art/Source/Ringhoffer2172`. The script paints every bulb itself.
+- The Unity builder makes `Ringhoffer2172ChristmasAtlas.mat` from the two atlases (`MakeChristmasMaterial`), and the plugin puts it on both cars (`TramSetProp`).
 
 ### Mazacka 5572, everyday and Christmas
 
