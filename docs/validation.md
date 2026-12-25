@@ -13,6 +13,13 @@ Tests used a local v81 LAN host, copies of `MoreScrapItems-Dev`, separate saves 
 - A separate reload with cargo aboard put one 240 below the deck at Y = −0.905 m. With a short second ray above the wheels, a backup with the same placement restored that tram at Y = 0.241 m. All 10 objects rested on `ShipInside` at the original positions and prices.
 - The Release build and ZIP validation passed. Sale and departure tests preceded the final clearance and reload adjustments. No second client, bell interaction, full map survey or test with other gameplay mods was included. Repeated drops can still overlap other scrap. A blocked moon spawn keeps its original point if no nearby position fits.
 
+### PR #13 follow-up
+
+- The test plugin lowered all six saved tram positions by 4 cm to simulate the old floor offset. All six reloaded on the deck at their original prices with zero measured clearance.
+- With a temporary wall 50 cm to the player's left or right, the 2172 shifted 10 cm away from the wall and kept its right side facing the player. Without a wall the host dropped it directly ahead. None of the three drops intersected the scenery.
+- A 240 dropped across a 2.33° test ramp and across the sloping stair collider on Experimentation cleared both surfaces. The centre was about 11 mm above each surface, consistent with contact at the uphill end.
+- Setting the ship flags directly caused five `MUG_TOTAL` errors. Calling `SetItemInElevator` after assigning the test price fixed the totals. A raised seam on the ship initially lifted the mug by 34 mm. After limiting the lift to sloping surfaces, all six gestures and seven states passed, with no total errors and zero floor clearance.
+
 ## Quota mug, drinking, and seven prints — 2026-12-25
 
 ### macOS without Unity or the game
