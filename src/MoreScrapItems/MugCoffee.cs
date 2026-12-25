@@ -8,8 +8,8 @@ public static class MugCoffee
 {
     public const int FullSips = 5;
     public const float Radius = .084f;          // of the inside wall and of the coffee disc
-    private const float Rim = .107f;            // 3 mm below the real one
-    private const float Lip = .109f;            // where the player drinks, the coffee touches the real rim
+    public const float Edge = .001f;            // the disc is modelled with its edge raised this much
+    private const float Top = .1045f;           // highest edge at Radius; Widening takes the coffee on, close to the lip
     private const float Floor = -.088f;         // lowest edge of a tilted surface
     private const float Sink = .014f;           // takes the last drop below the inside bottom
     private const float LastSip = 1f / FullSips;
@@ -29,14 +29,31 @@ public static class MugCoffee
     // The surface keeps to the inside of the mug. When poured, it runs up to the lip and leaves the opposite bottom edge.
     public static (float height, float slope) Surface(float level, float fill, float slope, float pour)
     {
-        float top = Rim + (Lip - Rim) * pour;
-        float still = Math.Max(0, Math.Min(level - Floor, top - level) / Radius);
-        float poured = (top - Floor) / (2 * Radius);
+        float still = Math.Max(0, Math.Min(level - Floor, Top - level) / Radius);
+        float poured = (Top - Floor) / (2 * Radius);
         // During the last sip the rest settles on the bottom instead of vanishing from the lip.
         float rest = Clamp(fill / LastSip, 0, 1);
         slope = Clamp(slope, 0, (still + (poured - still) * pour) * rest);
-        float height = Clamp(level, Floor + Radius * slope, top - Radius * slope);
+        float height = Clamp(level, Floor + Radius * slope, Top - Radius * slope);
         return (height - Sink * Clamp(1 - rest / .3f, 0, 1), slope);
+    }
+
+    // Above the straight wall the inside opens into the rolled rim. How far the disc has to reach beyond
+    // Radius to follow it, on the side where the surface rises.
+    public static float Widening(float height, float slope)
+    {
+        float reach = 0;
+        // Reaching further along the slope also takes the edge higher; this settles quickly.
+        for (int i = 0; i < 4; i++) reach = Opening(height + slope * (Radius + reach) + Edge);
+        return reach;
+    }
+
+    private static float Opening(float height)
+    {
+        const float wall = .1008f, bead = .105f, crest = .1085f;
+        if (height <= wall) return 0;
+        return height <= bead ? (height - wall) / (bead - wall) * .001f
+            : .001f + (Math.Min(height, crest) - bead) / (crest - bead) * .0015f;
     }
 
     // A lazy spring around the level surface, pushed by the motion of the mug. One axis of the horizontal plane.

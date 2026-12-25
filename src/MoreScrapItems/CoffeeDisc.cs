@@ -68,9 +68,10 @@ public sealed class CoffeeDisc : MonoBehaviour
         var normal = (axis - uphill * slope) / stretch;
         var across = Vector3.Cross(uphill, axis);
         Sunk = axis * (height - fullLevel);
-        pivot.localPosition = full + Sunk;
+        // Tilting moves the raised edge downhill, away from the wall; move the disc back by as much.
+        pivot.localPosition = full + Sunk + uphill * (MugCoffee.Edge * slope / stretch);
         pivot.localRotation = Quaternion.LookRotation(across, normal);
-        pivot.localScale = new Vector3(stretch, 1, 1);
+        pivot.localScale = new Vector3(stretch * (1 + MugCoffee.Widening(height, slope) / MugCoffee.Radius), 1, 1);
         // Turn the disc back under the pivot, or its texture would spin with the direction of the tilt.
         coffee.localRotation = Quaternion.Inverse(Quaternion.LookRotation(across, axis)) * coffeeRest;
     }
