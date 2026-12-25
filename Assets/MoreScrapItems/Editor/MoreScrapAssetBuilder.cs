@@ -20,12 +20,9 @@ public static class MoreScrapAssetBuilder
         { "Mazacka", MazackaLength }, { "MazackaChristmas", MazackaLength }
     };
 
-    // Each frame also has a <id>Placed model that shares its atlas.
-    static readonly string[] Frames = { "MoonFrame", "SiriusUpright", "LordSirius" };
-
-    // Items with interchangeable materials: Textures/<id>Variant<n>BaseColor.png, numbered from 1.
-    static readonly Dictionary<string, int> VariantCount = new Dictionary<string, int> {
-        { "QuotaMug", 6 }, { "MoonFrame", 3 }, { "SiriusUpright", 3 }, { "LordSirius", 1 }
+    // Both poses of each frame share the same numbered picture atlases.
+    static readonly Dictionary<string, int> FrameVariantCount = new Dictionary<string, int> {
+        { "MoonFrame", 3 }, { "SiriusUpright", 3 }, { "LordSirius", 1 }
     };
 
     static MoreScrapAssetBuilder()
@@ -46,7 +43,7 @@ public static class MoreScrapAssetBuilder
             Directory.CreateDirectory(Root + "/Prefabs");
             AssetDatabase.Refresh();
             MakeModel("QuotaMug", 1.6f);
-            foreach (var frame in Frames)
+            foreach (var frame in FrameVariantCount.Keys)
             {
                 MakeModel(frame, 1.4f);
                 MakeModel(frame + "Placed", 1.4f, frame);
@@ -55,7 +52,8 @@ public static class MoreScrapAssetBuilder
             ValidateMazackaColliders();
             MakeChristmasMaterial("Ringhoffer240");
             MakeChristmasMaterial("Ringhoffer2172");
-            var variants = VariantCount.SelectMany(item => MakeMaterialVariants(item.Key, item.Value)).ToArray();
+            var variants = MakeMaterialVariants("QuotaMug")
+                .Concat(FrameVariantCount.Keys.SelectMany(MakeMaterialVariants)).ToArray();
             AssetDatabase.SaveAssets();
             var itemAssets = new[] {
                 Root + "/Prefabs/QuotaMug.prefab",
@@ -67,7 +65,7 @@ public static class MoreScrapAssetBuilder
                 Root + "/Models/Ringhoffer2172ChristmasIcon.png", Root + "/Materials/Ringhoffer2172ChristmasAtlas.mat",
                 Root + "/Models/MazackaIcon.png", Root + "/Models/MazackaChristmasIcon.png", Root + "/Audio/Ringhoffer240Bell.wav",
                 Root + "/Audio/Ringhoffer240Gong.wav"
-            }.Concat(Frames.SelectMany(frame => new[] {
+            }.Concat(FrameVariantCount.Keys.SelectMany(frame => new[] {
                 Root + "/Prefabs/" + frame + ".prefab", Root + "/Prefabs/" + frame + "Placed.prefab",
                 Root + "/Models/" + frame + "Icon.png"
             })).ToArray();
@@ -229,7 +227,7 @@ public static class MoreScrapAssetBuilder
     }
 
     // Takes the name of an item or of any asset that starts with it, such as MoonFramePlaced.
-    static bool IsFrame(string name) => Frames.Any(frame => name.StartsWith(frame, StringComparison.Ordinal));
+    static bool IsFrame(string name) => FrameVariantCount.Keys.Any(frame => name.StartsWith(frame, StringComparison.Ordinal));
 
     static int AtlasSize(string name) => IsFrame(name) ? 1024 : 512;
 
@@ -359,23 +357,36 @@ public static class MoreScrapAssetBuilder
         return data;
     }
 
-    // Each Textures/<modelId>Variant<n>BaseColor.png becomes a material the plugin can swap in at spawn.
-    static string[] MakeMaterialVariants(string modelId, int count)
+    static string[] VariantTextures(string modelId)
     {
-        var expected = Enumerable.Range(1, count).Select(n => $"{Root}/Textures/{modelId}Variant{n}BaseColor.png").ToArray();
         var found = Directory.GetFiles(Root + "/Textures", modelId + "Variant*BaseColor.png")
-            .Select(path => path.Replace('\\', '/')).ToArray();
+            .Select(path => path.Replace('\\', '/')).OrderBy(path => path, StringComparer.Ordinal).ToArray();
+        if (found.Length == 0) throw new Exception($"Missing texture variants for {modelId}.");
+        // The mug generator accepts any set of Label<n>.png files.
+        if (!FrameVariantCount.TryGetValue(modelId, out var count)) return found;
+        var expected = Enumerable.Range(1, count).Select(n => $"{Root}/Textures/{modelId}Variant{n}BaseColor.png").ToArray();
         var missing = expected.Except(found).ToArray();
         if (missing.Length > 0) throw new Exception($"{modelId}: missing texture variants: {string.Join(", ", missing)}.");
         var extra = found.Except(expected).ToArray();
         if (extra.Length > 0)
-            throw new Exception($"{modelId}: unexpected texture variants: {string.Join(", ", extra)}. Update VariantCount to use them.");
+            throw new Exception($"{modelId}: unexpected texture variants: {string.Join(", ", extra)}. Update FrameVariantCount to use them.");
+        return expected;
+    }
+
+    // Each Textures/<modelId>Variant<n>BaseColor.png becomes a material the plugin can swap in at spawn.
+    static string[] MakeMaterialVariants(string modelId)
+    {
         var paths = new List<string>();
-        foreach (var texturePath in expected)
+        foreach (var texturePath in VariantTextures(modelId))
         {
-            ConfigureAtlas(texturePath);
             var name = Path.GetFileNameWithoutExtension(texturePath).Replace("BaseColor", "");
-            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
+            // The frame generator also packs picture 1 as the prefab's default atlas.
+            // Reuse it only while both PNGs match, so an edited variant still takes effect.
+            var basePath = $"{Root}/Textures/{modelId}BaseColor.png";
+            bool useBase = FrameVariantCount.ContainsKey(modelId) && name == modelId + "Variant1"
+                && File.ReadAllBytes(basePath).SequenceEqual(File.ReadAllBytes(texturePath));
+            if (!useBase) ConfigureAtlas(texturePath);
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(useBase ? basePath : texturePath);
             CreateMaterial(name, modelId, texture);
             paths.Add(Root + "/Materials/" + name + ".mat");
         }

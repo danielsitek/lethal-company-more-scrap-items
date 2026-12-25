@@ -35,7 +35,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BaseColorMap:
-        m_Texture: {fileID: 2800000, guid: e6a02a97ce2af6b4a9b49765178b56bd, type: 3}
+        m_Texture: {fileID: 2800000, guid: 97132380955e3ba4db9bb12bc4a24e0a, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BentNormalMap:
@@ -71,7 +71,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: e6a02a97ce2af6b4a9b49765178b56bd, type: 3}
+        m_Texture: {fileID: 2800000, guid: 97132380955e3ba4db9bb12bc4a24e0a, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MaskMap:

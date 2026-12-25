@@ -25,7 +25,7 @@ For the trams, use `--model Ringhoffer240`, `Ringhoffer2172`, `Mazacka` or `Maza
 
 Keep one visible, selectable mesh per item, except for the two cars of the 2172 set and the decoration of the 240. Each mesh needs one UV map and all parts must share one material. The exporter checks these requirements, the packed and external textures, and the dimensions needed for the in-game grip. If you change the dimensions on purpose, first check the grip and collision, then use `--allow-bounds-change`. The script writes only the **FBX**. Save changed PNGs and the icon separately. After exporting, build the Unity bundle and the installation ZIP.
 
-The second atlas `<ID>Emissive.png` (512 × 512, same UVs) is required for `Ringhoffer240`, `Ringhoffer2172`, `Mazacka` and `MazackaChristmas` and optional for other items. It must be packed and match the external file. The Unity builder connects it to the material automatically. The 2172 atlas lights the saloons, lamps, clerestory, route box, tail marker and headlight.
+The trams require a second atlas, `<ID>Emissive.png` (512 × 512, same UVs). Pack it in each tram model and keep it identical to the external PNG. The Christmas materials for the two Ringhoffers use external files only. The Unity builder connects these atlases to the tram materials. The mug prints and frame pictures use only the base color map at runtime.
 
 ### Ringhoffer 240, everyday and Christmas
 
@@ -152,7 +152,9 @@ One script generates all six `.blend` files, the atlases and the icons. **It ove
 ```
 
 - **To swap a picture**, replace its PNG in `Art/Source/SiriusFrames` and run the first command with `--textures-only`. Meshes and FBX stay as they are. Landscape pictures are 1536 × 1024, the others 1152 × 1536; the Lord is masked by an oval inscribed in his picture.
-- To add a picture, also raise the counts in `Create-SiriusFrames.py` and in `VariantCount` in `MoreScrapAssetBuilder.cs`. The plugin finds the materials by name.
+- To preview a different set of pictures, add `--pictures <directory>` and optionally `--id MoonFrame` to the first command. Each run writes to a new `Builds/SiriusPreview-*` directory. With `--textures-only`, it repacks copies of the saved models there.
+- To add a picture, also raise the counts in `Create-SiriusFrames.py` and in `FrameVariantCount` in `MoreScrapAssetBuilder.cs`. The plugin finds the materials by name.
+- The generator copies picture 1 to the default atlas. The Unity builder shares that texture between the default and first variant materials while both PNGs are byte-identical.
 - `MaterialVariant` picks the picture from `NetworkObjectId`, as for the mug. Frames must not set `saveItemVariable`, because `MoonFrame` was released without it.
 - Frame atlases are 1024 × 1024; all other items keep 512 × 512. Relief shading, gilding and wear are painted into the base color.
 - The photos keep the real dog; only the surroundings were cleaned and blurred. The striped socks, the gouache and Lord Sírius were painted by an image model from photos.

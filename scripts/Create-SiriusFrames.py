@@ -4,8 +4,8 @@
 
 --id MoonFrame   only one frame
 --textures-only  keep the saved meshes; read the pictures again, rewrite the atlases, pack them and render the icons
---skip-icon      quick preview
---pictures DIR   other pictures than Art/Source/SiriusFrames (previews only)
+--skip-icon      skip the icon render, still write the atlases and Blender files
+--pictures DIR   preview other pictures in a new Builds/SiriusPreview-* directory
 
 Each frame is described once as a relief: height above the picture as a function of (x, z).
 The mesh samples its coarse form and the atlas is shaded from its fine form, so both always agree.
@@ -15,8 +15,10 @@ import argparse
 import json
 import math
 from pathlib import Path
+import shutil
 import struct
 import sys
+import tempfile
 import zlib
 
 import bmesh
@@ -33,10 +35,25 @@ parser.add_argument('--textures-only', action='store_true')
 parser.add_argument('--pictures', type=Path)
 args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
 root = args.project_root.resolve()
+selected_frames = [args.id] if args.id else IDS
+pictures = (args.pictures or root / 'Art/Source/SiriusFrames').resolve()
+if args.pictures:
+    # Keep the relative paths inside preview .blend files identical to a normal build.
+    builds = root / 'Builds'
+    builds.mkdir(exist_ok=True)
+    preview = Path(tempfile.mkdtemp(prefix='SiriusPreview-', dir=builds))
+    print(f'Preview output: {preview}')
+    (preview / 'Art').mkdir()
+    for folder in ('Models', 'Textures'):
+        (preview / 'Assets/MoreScrapItems' / folder).mkdir(parents=True)
+    if args.textures_only:
+        for frame in selected_frames:
+            for stem in (frame, frame + 'Placed'):
+                shutil.copyfile(root / 'Art' / f'{stem}.blend', preview / 'Art' / f'{stem}.blend')
+    root = preview
 art = root / 'Art'
 models = root / 'Assets/MoreScrapItems/Models'
 textures = root / 'Assets/MoreScrapItems/Textures'
-pictures = (args.pictures or art / 'Source/SiriusFrames').resolve()
 report_path = art / 'optimization-report.json'
 
 ATLAS = 1024
@@ -1175,5 +1192,5 @@ def create(name):
     print(f'SIRIUS_FRAME_COMPLETE {name}')
 
 
-for frame_name in [args.id] if args.id else IDS:
+for frame_name in selected_frames:
     create(frame_name)
