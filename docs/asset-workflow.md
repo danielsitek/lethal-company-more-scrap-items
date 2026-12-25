@@ -114,14 +114,14 @@ For manual tram changes, use only `Export-Edited-Model.py`.
 ```
 
 - `--textures-only` keeps the mesh and rewrites the atlases, the packed copy and the icons. `--skip-icon` leaves out the icons.
-- The model has two meshes with one 1024 × 1024 atlas: `QuotaMug` (1,376 triangles) and the coffee surface `QuotaMugCoffee` (84) with its origin in the centre. Prefab scale is 1, so the sizes in Blender are the sizes in the game: 0.267 × 0.190 × 0.220 m.
+- The model has two meshes with one 1024 × 1024 atlas: `QuotaMug` (1,332 triangles) and the coffee surface `QuotaMugCoffee` (84) with its origin in the centre. Prefab scale is 1, so the sizes in Blender are the sizes in the game: 0.255 × 0.190 × 0.220 m.
 - Empties in the FBX tell the plugin where things are: `CoffeeFull` and `CoffeeEmpty` are the limits of the coffee surface, `SteamOrigin` is where steam starts and `MouthPoint` is the rim point the player drinks from. The inside wall is vertical between the two coffee levels, so the surface fits at every height. If you change the shape, update the measurements in `MugCoffee.cs` and `MugMotion.cs` too.
 - `MugSteam.png` holds four wisps in a 2 × 2 grid. The builder creates the transparent `MugSteam.mat`; `CoffeeSteam` draws it on four quads and sets the opacity.
 - `python scripts/Create-MugSounds.py` regenerates `MugSip1.wav`, `MugSip2.wav` and `MugEmpty.wav` (needs NumPy). Keep them imported as PCM, like the tram gong.
 
 ### Prints
 
-The mug carries one of six "ai slop" labels. To change or add one, put a transparent `Label<n>.png` in `Art/Source/QuotaMugLabels` and run the script. The base atlas is a copy of variant 1; the icons show it as well.
+The mug has seven looks. To change or add one, put a transparent `Label<n>.png` in `Art/Source/QuotaMugLabels`, set its enamel, rim, handle and speckle colours in the `LOOKS` table of the script and run it. The print sits on the side away from a right-handed holder (+Y); the holder sees plain enamel. The base atlas is a copy of variant 1; the icons show it as well.
 
 For each `QuotaMugVariant*BaseColor.png` file, the builder creates a `Materials/QuotaMugVariant<n>.mat` material and adds it to the bundle. After spawning, the `MaterialVariant` component picks one based on `NetworkObjectId`. All players therefore see the same variant without a network message. After a saved game is loaded, items get new IDs, so mugs on the ship may change their print.
 

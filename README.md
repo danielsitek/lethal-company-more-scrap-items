@@ -4,7 +4,7 @@ A Lethal Company mod by **danielsitek**. It adds a mug of hot coffee to drink, t
 
 | Item | Base value | Spawn weight | Triangles |
 | --- | --- | --- | --- |
-| Quota mug | 50–110 | 35 | 1,460 |
+| Quota mug | 50–110 | 35 | 1,416 |
 | Sírius frame | 90–180 | 30 | 830 |
 | Sírius portrait | 90–180 | 25 | 798 |
 | Lord Sírius | 220–400 | 15 | 1,770 |
@@ -12,9 +12,9 @@ A Lethal Company mod by **danielsitek**. It adds a mug of hot coffee to drink, t
 | Ringhoffer 2172 tram | 110–220 | 12 | 3,992 |
 | Mazacka tram | 110–220 | 12 | 2,460 (Christmas 3,396) |
 
-Each mug spawns full of steaming coffee and shows one of six "ai slop" prints; all players see the same print on a given mug. The left mouse button takes a sip: the hand brings the mug to the mouth and the head leans back. Five sips empty it, and each one costs 12% of the full price, so an empty mug keeps 40%. The coffee left is kept in the saved game.
+Each mug spawns full of steaming coffee and has one of seven looks, each with its own enamel colour: "ai slop", the Ringhoffer 240, the Mazacka, coffee, the most paranoid employee, the company and the laziest employee. All players see the same look on a given mug. The print faces away from the holder, so the others can read it. The left mouse button takes a sip: the hand brings the mug to the mouth and the head leans back. Five sips empty it, and each one costs 12% of the full price, so an empty mug keeps 40%. The coffee left is kept in the saved game.
 
-![Quota mug with coffee, its six prints and the coffee level from full to empty](docs/images/quota-mug.jpg)
+![Enamelled tin mug with coffee, its seven looks and the coffee level from full to empty](docs/images/quota-mug.jpg)
 
 Each tram is a single item with two looks. When one spawns, the host picks the Christmas look with a chance of 95% from November to February and 5% for the rest of the year; the months and both chances are configurable for each tram. All players see the same look, and it is kept in the saved game.
 
