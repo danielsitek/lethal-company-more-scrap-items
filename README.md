@@ -28,7 +28,7 @@ Each tram is a single item with two looks. When one spawns, the host picks the C
 
 The walnut Sírius frame and the green Sírius portrait each show one of three pictures; all players see the same one. Lord Sírius is a rarer and more valuable oval painting in a gilded frame. As with the mug prints, a picture may change after a saved game is loaded.
 
-When dropped, a frame tilts 15° and unfolds its rear stand. In the player's hand, the stand is folded and the picture faces the player, with the thumb on the front of the frame and the fingers behind it.
+When dropped, a frame faces the player, tilts 15° and unfolds its rear stand. A tram presents its right side to the player. In the player's hand, the frame's stand is folded and the picture faces the player, with the thumb on the front of the frame and the fingers behind it.
 
 The game may adjust an item's value depending on the moon. Spawn weight is a relative weight used when selecting scrap.
 
