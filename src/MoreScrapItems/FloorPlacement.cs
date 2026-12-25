@@ -77,10 +77,21 @@ internal static class FloorPlacement
         return maxLift - hit.distance;
     }
 
-    public static Vector3 SupportOnSlope(GrippedProp prop, Vector3 target)
+    public static Vector3 SpawnTarget(GrippedProp prop, Vector3 target)
     {
         var parent = prop.transform.parent;
         var position = parent == null ? target : parent.TransformPoint(target);
+        // Tram pivots sit at wheel height. On reload a ray starting exactly at the
+        // saved position can miss the deck and find the underside of the ship.
+        var start = prop.transform.position;
+        if (prop is LitTramProp && position.y < start.y - .02f
+            && Physics.Raycast(start + Vector3.up * .02f, Vector3.down, out var deck, .04f,
+                FloorMask, QueryTriggerInteraction.Ignore))
+        {
+            position = deck.point + Vector3.up * prop.itemProperties.verticalOffset;
+            target = parent == null ? position : parent.InverseTransformPoint(position);
+        }
+        if (prop.isInShipRoom) return target;
         var box = prop.GetComponent<BoxCollider>();
         var bounds = new Bounds(box.center, box.size);
         var rotation = prop.transform.rotation;

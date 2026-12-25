@@ -21,8 +21,8 @@ public abstract class GrippedProp : PhysicsProp
     public override void InitializeAfterPositioning()
     {
         base.InitializeAfterPositioning();
-        if (floorYRot == -1 && !isInShipRoom && !isHeld && !isHeldByEnemy)
-            targetFloorPosition = FloorPlacement.SupportOnSlope(this, targetFloorPosition);
+        if (floorYRot == -1 && !isHeld && !isHeldByEnemy)
+            targetFloorPosition = FloorPlacement.SpawnTarget(this, targetFloorPosition);
     }
 
     public override void PocketItem()
