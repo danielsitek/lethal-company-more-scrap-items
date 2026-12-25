@@ -3,6 +3,9 @@
 Run with Blender --background --python scripts/Create-Ringhoffer2172.py -- --project-root .
 Then export the FBX with scripts/Export-Edited-Model.py -- --project-root . --model Ringhoffer2172.
 Add --skip-icon for a quicker geometry iteration.
+Add --look Christmas to paint the Christmas atlases and icon instead. Both looks share the model, so this
+leaves the .blend, the FBX and the everyday atlases alone. The decoration follows photos of the Prague
+Christmas fleet: motor cars 2210 and 2272 from 2021-2026 and trailer 1419 itself from December 2026.
 
 Everything is modelled in real metres (x forwards, y left, z above the rail) and scaled once at the end, so
 the constants below can be checked against published dimensions of the two car families:
@@ -26,6 +29,7 @@ from mathutils import Vector
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--project-root', default='.')
+parser.add_argument('--look', choices=('Normal', 'Christmas'), default='Normal')
 parser.add_argument('--skip-icon', action='store_true')
 args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
 root = Path(args.project_root).resolve()
@@ -35,6 +39,8 @@ models = root / 'Assets/MoreScrapItems/Models'
 textures = root / 'Assets/MoreScrapItems/Textures'
 
 ID = 'Ringhoffer2172'
+CHRISTMAS = args.look == 'Christmas'
+LOOK_ID = ID + ('Christmas' if CHRISTMAS else '')      # names the atlases and the icon
 LENGTH = 1.094        # finished length over couplers in metres
 SIZE, SS = 512, 4     # atlas size and supersampling factor
 MAX_TRIANGLES = 4000
@@ -88,8 +94,12 @@ regions = {
     'iron': (4, 342, 110, 34), 'truck': (4, 383, 110, 38), 'lit_slats': (121, 342, 90, 50), 'lit_cream': (218, 342, 60, 50),
     'lit_wood': (285, 342, 60, 50), 'lit_floor': (121, 399, 90, 21), 'riser': (218, 399, 60, 21),
     'route': (352, 342, 44, 44), 'plate': (352, 393, 112, 30),
-    'flag': (403, 342, 26, 36), 'clerestory': (4, 428, 504, 18), 'roof': (4, 454, 504, 54),
+    'flag': (403, 342, 26, 36), 'clerestory': (4, 428, 504, 18), 'eave': (4, 452, 504, 19),
+    'roof': (4, 477, 504, 31),
 }
+# The eave strip unrolls half of a car's roof edge. Its rows, in pixels from the bottom: the trailer's edge board,
+# then the motor car's edge board and the first two courses of its roof, wide enough for a garland.
+EAVE_TRAILER, EAVE_MOTOR = (0, 4), (5, 8.1, 11.5, 19)
 
 # --------------------------------------------------------------------------------------------
 # Painting on supersampled canvases. Values are stored sRGB, as in the other atlases.
@@ -193,6 +203,12 @@ def decal(name, cx, cy, width, height, decal_tone=.92):
     view[:] = view * (1 - a) + np.clip(color * decal_tone, 0, 1) * a
 
 
+def eave_rows(low, high):
+    """Canvas rows of the eave strip between two heights above its bottom."""
+    bottom = px_box('eave')[3]
+    return slice(int(round(bottom - high * SS)), int(round(bottom - low * SS)))
+
+
 def fill(name, tex, tint=None, strength=1., crop=(0, 0, 1, 1), warm=None):
     """Fill a region with a generated material, optionally re-tinted to a livery colour."""
     x0, y0, x1, y1 = px_box(name)
@@ -241,6 +257,72 @@ def lined(x0, y0, x1, y1, notch=True):
 tex = {name: load(name) for name in ('paint_red', 'paint_cream', 'roof_canvas', 'wood_oak', 'iron_dark', 'saloon')}
 decals = {name: load(name) for name in ('num2172', 'num1419', 'crest')}
 base[:] = C['cream']
+
+
+def bulb(x, y, color, size=.62):
+    """One LED: a white-hot core with a small coloured halo baked into both atlases."""
+    r = size * 3.
+    x0, x1, y0, y1 = (int(v * SS) for v in (x - r, x + r + 1, y - r, y + r + 1))
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    d = np.sqrt(((xx + .5) / SS - x) ** 2 + ((yy + .5) / SS - y) ** 2)
+    core = np.clip((size - d) * SS * .7, 0, 1)[..., None]
+    halo = np.clip(1 - d / r, 0, 1)[..., None] ** 2
+    color = np.array(color)
+    b, g = base[y0:y1, x0:x1], glow[y0:y1, x0:x1]
+    b[:] = np.maximum(b * (1 - core) + core * (color * .5 + .5), b)
+    g[:] = np.maximum(g, np.clip(color * halo * .60 + (color * .35 + .65) * core, 0, 1))
+
+
+def string(points, color, step=2.8, jitter=.4, size=.62):
+    """Bulbs along a polyline in atlas pixels."""
+    rng, carry = np.random.default_rng(int(points[0][0] * 7 + points[0][1] * 13)), 0.
+    for a, b in zip(points, points[1:]):
+        length, at = math.dist(a, b), carry
+        while at < length:
+            t = at / length
+            jx, jy = rng.uniform(-jitter, jitter, 2)
+            bulb(a[0] + (b[0] - a[0]) * t + jx, a[1] + (b[1] - a[1]) * t + jy, color, size * rng.uniform(.8, 1.15))
+            at += step
+        carry = at - length
+
+
+def light_up(x0, y0, x1, y1, color, strength, upwards=False):
+    """Soft light that a string along the upper (or lower) edge of a box throws on the paint."""
+    x0, y0, x1, y1 = (int(round(v * SS)) for v in (x0, y0, x1, y1))
+    fade = np.linspace(1, 0, y1 - y0)[::-1 if upwards else 1, None, None] ** 1.5 * strength
+    lit = base[y0:y1, x0:x1] * np.array(color) * fade
+    glow[y0:y1, x0:x1] = np.maximum(glow[y0:y1, x0:x1], lit)
+
+
+def cutout(name):
+    """A generated ornament keyed from its magenta background and cropped to its content."""
+    px = load(name)
+    spill = np.clip(np.minimum(px[..., 0], px[..., 2]) - px[..., 1], 0, 1)
+    alpha = 1 - np.clip(spill * 2.5, 0, 1)
+    px[..., 0] -= spill
+    px[..., 2] -= spill
+    # Trim the thin tips of the needles, which would only blur into a haze at this size.
+    rows, columns = (np.where((alpha > .6).mean(axis=k) > .45)[0] for k in (1, 0))
+    crop = slice(rows[0], rows[-1] + 1), slice(columns[0], columns[-1] + 1)
+    px, alpha = px[crop], alpha[crop]
+    # Stronger colour keeps the needles green and the baubles bright once scaled down.
+    grey = px.mean(axis=2, keepdims=True)
+    return np.clip(grey + (px - grey) * 1.45, 0, 1), alpha
+
+
+def paste(ornament, x0, y0, x1, y1, copies=1, light=1., lit=0.):
+    """Blend an ornament into a box, repeated side by side; lit is the share of it that glows."""
+    px, alpha = ornament
+    x0, y0, x1, y1 = (int(round(v * SS)) for v in (x0, y0, x1, y1))
+    edges = np.linspace(x0, x1, copies + 1).round().astype(int)
+    for a, b in zip(edges, edges[1:]):
+        k = resize(alpha, b - a, y1 - y0)[..., None]
+        color = resize(px * alpha[..., None], b - a, y1 - y0) / np.maximum(k, 1e-3)
+        view = base[y0:y1, a:b]
+        view[:] = view * (1 - k) + np.clip(color * light, 0, 1) * k
+        view = glow[y0:y1, a:b]
+        view[:] = view * (1 - k) + np.clip(color * np.array((1., .80, .55)) * lit, 0, 1) * k
+
 
 # Motor car side: three lined panels above the ivory company lettering.
 X, Z = mapper('motor_side', 2 * M_SALOON, M_SKIRT, M_BELT)
@@ -304,6 +386,13 @@ fill('orange', tex['paint_red'], (.84, .30, .10), .8)
 fill('red', tex['paint_red'], C['red'], .6)
 fill('white', tex['paint_cream'], (.80, .80, .76), .6)
 shade('roof', 1, .80, .16)
+# The eave strip: cream edge boards below, canvas shaded like the rest of the roof above.
+fill('eave', tex['roof_canvas'], (.87, .86, .80), .28, (0, .1, 1, .5))
+x0, y0, x1, y1 = px_box('eave')
+above = (y1 - np.arange(y0, y1) - .5) / SS
+base[y0:y1, x0:x1] *= np.interp(above, EAVE_MOTOR[1:], (.80, .8625, 1))[:, None, None]
+boards = eave_rows(0, EAVE_MOTOR[1])
+base[boards, x0:x1] = C['cream']
 # Polished metal carries a painted sky, horizon and ground reflection.
 for name, tone in (('chrome', (1., 1., 1.02)),):
     x0, y0, x1, y1 = px_box(name)
@@ -384,6 +473,78 @@ for i in range(8):
 circle(cx, cy, 5.5, (.19, .17, .15))
 circle(cx, cy, 2.5, (.08, .07, .06))
 
+COOL, WARM = (.62, .80, 1.), (1., .72, .34)      # cold white LED strings, warm fairy lights
+
+
+def paint_christmas():
+    """Decoration over the unchanged livery; bulbs glow through the emissive atlas."""
+    garland, sprig = cutout('christmas_garland'), cutout('christmas_sprig')
+
+    # Motor car: a garland with fairy lights on the roof edge, continuous round the whole car.
+    x, y, w, h = regions['eave']
+    bottom = y + h
+    paste(garland, x, y + .5, x + w, bottom - EAVE_MOTOR[0], 12, 1.25, .16)
+    rng = np.random.default_rng(2172)
+    for i in range(130):
+        bulb(x + 1 + (i + rng.uniform(.2, .8)) * (w - 2) / 130, bottom - rng.uniform(6, 17), WARM, rng.uniform(.55, .8))
+    # Trailer: a single warm string, as on the real 1419.
+    string([(x + 1, bottom - 1.9), (x + w - 1, bottom - 1.9)], (1., .86, .62), 2.7, .2, .8)
+
+    # Cold strings under the windows, below the red panels and up their ends.
+    X, Z = mapper('motor_side', 2 * M_SALOON, M_SKIRT, M_BELT)
+    frame_strings(X(0) + 2.5, X(5.8) - 2.5, Z(M_BELT) + 2.2, Z(M_BAND) + .5)
+    lit_panels('motor_side', Z(M_BELT), Z(M_BAND), Z(M_SKIRT))
+    X, Z = mapper('trailer_side', total, T_SKIRT, T_BELT)
+    for s0, s1 in ((0, total / 2), (total / 2, total)):
+        frame_strings(X(s0) + 2.5, X(s1) - 2.5, Z(T_BELT) + 2.2, Z(.86))
+    lit_panels('trailer_side', Z(T_BELT), Z(.86), Z(.40))
+
+    # Dash: garland under the windows, a curtain of fairy lights and a cold line above the bumper.
+    X, Z = mapper('dash', DASH_LENGTH, .80, M_BELT)
+    middle, x0, x1 = DASH_LENGTH / 2, X(0), X(DASH_LENGTH)
+    light_up(x0, Z(1.60), x1, Z(.82), WARM, .42)
+    drops = 24
+    for i in range(drops):
+        s = (i + .5) / drops * DASH_LENGTH
+        # Strands of uneven length start below the number; the headlight covers the middle.
+        z = 1.35 if abs(s - middle) < .40 else 1.53
+        while z > (.87, .97, .91, 1.02)[i % 4]:
+            bulb(X(s) + rng.uniform(-1, 1), Z(z), WARM, rng.uniform(.6, .85))
+            z -= rng.uniform(.055, .095)
+    paste(garland, x0, Z(M_BELT), x1, Z(1.545), 8, 1.25, .16)
+    for i in range(46):
+        bulb(x0 + 1 + (i + rng.uniform(.2, .8)) * (x1 - x0 - 2) / 46, Z(rng.uniform(1.57, 1.67)), WARM, rng.uniform(.55, .8))
+    rect(x0, Z(.838), x1, Z(.812), (.80, .90, 1.))
+    rect(x0, Z(.838), x1, Z(.812), (.55, .74, 1.), glow)
+    light_up(x0, Z(.95), x1, Z(.838), COOL, .35, upwards=True)
+    x, y, w, h = regions['plate']      # sign of the sightseeing rides these cars run at Christmas
+    rect(x + 36, y + 3, x + w - 3, y + h - 3, C['white'])
+    text('VYHLÍDKOVÁ JÍZDA', x + 73, y + 9.5, 66, 6.5, C['black'])
+    text('PRAHOU', x + 73, y + 20.5, 48, 9, C['black'])
+
+    # Trailer ends: a framed panel with a sprig in each upper corner.
+    X, Z = mapper('trailer_end', 2 * T_END_W, .46, T_BELT)
+    lit_panels('trailer_end', Z(T_BELT), Z(.47), Z(.46))
+    frame_strings(X(.055), X(2 * T_END_W - .055), Z(T_BELT) + 2.5, Z(.49))
+    for s in (.40, 2 * T_END_W - .40):      # clear of the tail lamp
+        paste(sprig, X(s) - 11, Z(T_BELT) + 1, X(s) + 11, Z(T_BELT) + 23, 1, 1.15, .16)
+
+
+def frame_strings(x0, x1, y0, y1):
+    string([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], COOL, 3., .35, .85)
+
+
+def lit_panels(name, top, lower, skirt):
+    """Cold light of the strings on the red panels, from above and below, and on the cream band."""
+    x, _, w, _ = regions[name]
+    light_up(x, top, x + w, top + (lower - top) * .6, COOL, .75)
+    light_up(x, lower - (lower - top) * .6, x + w, lower, COOL, .75, upwards=True)
+    light_up(x, lower, x + w, skirt, COOL, .45)
+
+
+if CHRISTMAS:
+    paint_christmas()
+
 for x, y, w, h in regions.values():      # repeat edges outwards so mipmaps never mix neighbours
     x0, y0, x1, y1 = (v * SS for v in (x, y, x + w, y + h))
     p = 3 * SS
@@ -411,8 +572,8 @@ def save_atlas(canvas, name):
     return loaded
 
 
-atlas = save_atlas(base, f'{ID}BaseColor')
-emissive = save_atlas(glow, f'{ID}Emissive')
+atlas = save_atlas(base, f'{LOOK_ID}BaseColor')
+emissive = save_atlas(glow, f'{LOOK_ID}Emissive')
 
 # --------------------------------------------------------------------------------------------
 # Geometry helpers. Faces are wound counter-clockwise seen from outside.
@@ -618,20 +779,41 @@ def flat(points, z, skin, down=False):
     face(ring[::-1] if down else ring, skin)
 
 
-def roof(eave, spine, z0, height, rings):
-    """Cambered shell with hipped, rounded ends: each eave point moves in towards the spine as it rises."""
+def edge_uvs(eave):
+    """Horizontal position on the eave strip at both ends of every edge; the strip repeats after a half turn."""
+    lengths = [math.dist(eave[i], eave[(i + 1) % len(eave)]) for i in range(len(eave))]
+    half, at, spans = sum(lengths) / 2, 0., []
+    for length in lengths:
+        start = at / half % 1
+        start = 0 if start > 1 - 1e-6 else start
+        spans.append((start, start + length / half))
+        at += length
+    return spans
+
+
+def eave_uvs(span, low, high):
+    h = regions['eave'][3]
+    return [uv('eave', u, row / h) for u, row in ((span[0], low), (span[1], low), (span[1], high), (span[0], high))]
+
+
+def roof(eave, spine, z0, height, rings, edge=()):
+    """Cambered shell with hipped, rounded ends: each eave point moves in towards the spine as it rises.
+
+    edge lists the rows of the eave strip that the lowest courses use instead of the plain roof."""
     ends = max(p[0] for p in eave)
 
     def point(p, t, f):
         x = p[0] if abs(p[0]) <= spine else math.copysign(spine + (abs(p[0]) - spine) * (1 - t), p[0])
         return Vector((x, p[1] * (1 - t), z0 + height * f))
 
-    n = len(eave)
-    for (t0, f0), (t1, f1) in zip(rings, rings[1:]):
+    n, spans = len(eave), edge_uvs(eave)
+    for course, ((t0, f0), (t1, f1)) in enumerate(zip(rings, rings[1:])):
         for i in range(n):
             p, q = eave[i], eave[(i + 1) % n]
             quad = [point(p, t0, f0), point(q, t0, f0), point(q, t1, f1), point(p, t1, f1)]
             uvs = [uv('roof', .5 + v.x / (2 * ends), t) for v, t in zip(quad, (t0, t0, t1, t1))]
+            if course + 1 < len(edge):
+                uvs = eave_uvs(spans[i], edge[course], edge[course + 1])
             if t1 >= 1:
                 if (quad[2] - quad[3]).length < 1e-6:
                     quad, uvs = quad[:3], uvs[:3]
@@ -829,11 +1011,11 @@ def motor():
     end = offset(M_DASH, .02)
     spine, wide = 2.95, M_HALF_W + .05
     eave = [(-spine, -wide), (spine, -wide), *end, (spine, wide), (-spine, wide), *half_turn(end)]
-    for i in range(len(eave)):
+    for i, span in enumerate(edge_uvs(eave)):
         a, b = eave[i], eave[(i + 1) % len(eave)]
-        face([(*a, M_EAVE), (*b, M_EAVE), (*b, M_ROOF), (*a, M_ROOF)], 'cream')
+        face([(*a, M_EAVE), (*b, M_EAVE), (*b, M_ROOF), (*a, M_ROOF)], eave_uvs(span, *EAVE_MOTOR[:2]))
     flat(eave, M_EAVE, 'cream', down=True)
-    roof(eave, spine, M_ROOF, .26, ARCH)
+    roof(eave, spine, M_ROOF, .26, ARCH, EAVE_MOTOR[1:])
     pantograph(3.30)
 
 
@@ -950,9 +1132,9 @@ def trailer():
             (T_HALF + .02, -T_END_W - .05), (T_HALF + .06, -T_END_W + .02), (T_HALF + .07, 0),
             (T_HALF + .06, T_END_W - .02), (T_HALF + .02, T_END_W + .05), (T_TAPER + .02, M_HALF_W + .045)]
     eave = line[:1] + line[2:] + half_turn(line[:1] + line[2:])
-    for i in range(len(eave)):
+    for i, span in enumerate(edge_uvs(eave)):
         a, b = eave[i], eave[(i + 1) % len(eave)]
-        face([(*a, T_EAVE), (*b, T_EAVE), (*b, T_ROOF), (*a, T_ROOF)], 'cream')
+        face([(*a, T_EAVE), (*b, T_EAVE), (*b, T_ROOF), (*a, T_ROOF)], eave_uvs(span, *EAVE_TRAILER))
     flat(eave, T_EAVE, 'cream', down=True)
     roof(eave, spine, T_ROOF, .38, ARCH)
 
@@ -1044,12 +1226,15 @@ for mesh in meshes:
 triangle_count = sum(len(mesh.loop_triangles) for mesh in meshes)
 dims = tuple(round(float(v), 4) for v in (high - low) * scale)
 assert triangle_count < MAX_TRIANGLES, triangle_count
-bpy.ops.wm.save_as_mainfile(filepath=str(art / f'{ID}.blend'))
+if not CHRISTMAS:
+    bpy.ops.wm.save_as_mainfile(filepath=str(art / f'{ID}.blend'))
 
 # Icon from the actual asset, with alpha and no backdrop.
 if not args.skip_icon:
     for obj in [o for o in bpy.data.objects if o.type == 'LIGHT']:
         obj.hide_render = True
+    if CHRISTMAS:      # the bulbs must still tell the two looks apart in an inventory slot
+        bsdf.inputs['Emission Strength'].default_value = 6
     scene = bpy.context.scene
     world = bpy.data.worlds.new('IconWorld')
     scene.world = world
@@ -1074,6 +1259,6 @@ if not args.skip_icon:
     scene.render.film_transparent = True
     scene.render.image_settings.file_format = 'PNG'
     scene.render.image_settings.color_mode = 'RGBA'
-    scene.render.filepath = str(models / f'{ID}Icon.png')
+    scene.render.filepath = str(models / f'{LOOK_ID}Icon.png')
     bpy.ops.render.render(write_still=True)
-print('RINGHOFFER2172_COMPLETE tris=', triangle_count, 'dimensions=', dims, 'scale=', round(scale, 5))
+print('RINGHOFFER2172_COMPLETE look=', args.look, 'tris=', triangle_count, 'dimensions=', dims, 'scale=', round(scale, 5))
