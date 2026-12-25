@@ -36,6 +36,10 @@ Ověřeno na macOS, **bez Unity a bez hry**:
 - Při zkoušce s náhradními třídami přijala kontrola `ShowsVariant` pro síťové ID 37 třetí obrázek rámečku na šířku. Odmítla první obrázek, vypnutý renderer, neaktivní objekt a chybějící komponentu `MaterialVariant`.
 - Obě nová sestavení přes `Build-Mod.ps1` vytvořila shodné DLL a AssetBundle a oba ZIPy prošly validací. V Lethal Company v81 prošlo všech 12 stavů tří rámečků včetně kontroly konkrétního materiálu. Po připojení druhého klienta během držení rámečku na šířku se shodovalo všech deset předmětů. Hostitel stejně jako při testech PR #8 zaznamenal varování Netcode o chybějícím `OnSpawn` pro klíč 0. Testované předměty měly ID 36 až 45.
 
+### Pozadí obrazu Lorda Síriuse
+
+- Obraz má nově domalované pozadí nad hlavou a postavu posunutou o 30 px doleva, takže zmizely zrcadlené části nahoře a u levého okraje. Na macOS se přegenerovaly atlasy, ikona a oba soubory `.blend`. Meshe a FBX zůstaly beze změny a všech jedenáct modelů prošlo `Export-Edited-Model.py --all --validate-only`. AssetBundle s novým obrazem zatím nebyl sestaven ani vyzkoušen ve hře.
+
 ## Ringhoffer 240: nový model, vánoční podoba a světla — 2026-12-25
 
 Ověřeno na macOS, bez Unity a bez hry:
