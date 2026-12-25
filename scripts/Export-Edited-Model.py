@@ -68,8 +68,11 @@ def check_and_export(name):
     if sorted(obj.name for obj in meshes) != sorted(parts):
         raise RuntimeError(f'{name}: expected exactly these mesh objects: {", ".join(parts)}.')
     meshes.sort(key=lambda obj: parts.index(obj.name))
-    for obj in meshes:
-        mesh = obj.data
+    # FBX applies modifiers. Validate their result, but select the original objects for export.
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    evaluated = [obj.evaluated_get(depsgraph) for obj in meshes]
+    for obj, result in zip(meshes, evaluated):
+        mesh = result.data
         mesh.calc_loop_triangles()
         if not mesh.loop_triangles or len(mesh.uv_layers) != 1 or len(mesh.materials) != 1:
             raise RuntimeError(f'{obj.name}: expected triangles, one UV map, and one material.')
@@ -79,10 +82,10 @@ def check_and_export(name):
                 or any(abs(v) > 1e-6 for v in obj.rotation_euler)
                 or any(abs(v-1) > 1e-6 for v in obj.scale)):
             raise RuntimeError(f'{obj.name}: keep the mesh visible at the original origin, rotation, and scale.')
-    triangles = sum(len(obj.data.loop_triangles) for obj in meshes)
+    triangles = sum(len(obj.data.loop_triangles) for obj in evaluated)
 
-    material = meshes[0].data.materials[0]
-    if any(obj.data.materials[0] != material for obj in meshes):
+    material = evaluated[0].data.materials[0]
+    if any(obj.data.materials[0] != material for obj in evaluated):
         raise RuntimeError(f'{name}: all parts must share one material.')
     if not material or not material.use_nodes:
         raise RuntimeError(f'{name}: expected a node-based material with one packed atlas.')
@@ -117,16 +120,16 @@ def check_and_export(name):
             raise RuntimeError(f'{name}: the headlight and its target must be at different positions.')
     if 'TrailerPivot' in required_anchors:
         pivot = anchors['TrailerPivot'].matrix_world.translation
-        for obj in meshes:
+        for obj in evaluated:
             if not any((obj.matrix_world @ v.co - pivot).length <= .02 for v in obj.data.vertices):
                 raise RuntimeError(f'{name}: TrailerPivot must be within 2 cm of both coupler heads.')
 
-    vertices = [obj.matrix_world @ vertex.co for obj in meshes for vertex in obj.data.vertices]
+    vertices = [obj.matrix_world @ vertex.co for obj in evaluated for vertex in obj.data.vertices]
     low = Vector(min(v[i] for v in vertices) for i in range(3))
     high = Vector(max(v[i] for v in vertices) for i in range(3))
     if name == 'Ringhoffer240':
-        # The plugin takes the collider from the car alone, and shows the decoration only at Christmas.
-        car = [meshes[0].matrix_world @ vertex.co for vertex in meshes[0].data.vertices]
+        # Unity sizes the shared collider from both meshes, even when the decoration is hidden.
+        car = [evaluated[0].matrix_world @ vertex.co for vertex in evaluated[0].data.vertices]
         if any(min(v[i] for v in car) > low[i] + .001 or max(v[i] for v in car) < high[i] - .001 for i in range(3)):
             raise RuntimeError(f'{name}: the decoration must stay inside the bounds of the car.')
     if not args.allow_bounds_change:

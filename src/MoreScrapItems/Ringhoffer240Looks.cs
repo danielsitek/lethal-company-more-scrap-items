@@ -54,18 +54,28 @@ internal static class Ringhoffer240Looks
     {
         if (StartOfRound.Instance.isChallengeFile) return;
         var slots = SavedSlots(file);
-        if (slots.Length == 0)
+        if (slots.Count == 0)
         {
             ES3.DeleteKey(Key, file);
             return;
         }
-        // The game's list carries no reference to the objects, but it stores where each one lies.
+        // Match the game's search and exclusions. Its capacity limit applies before filtering.
+        int lastIndex = StartOfRound.Instance.maxShipItemCapacity;
+        var trams = UnityEngine.Object.FindObjectsByType<GrabbableObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+            .TakeWhile((_, index) => index <= lastIndex)
+            .OfType<Ringhoffer240Prop>()
+            .Where(prop => prop.itemProperties == tram && !prop.deactivated && !prop.itemUsedUp)
+            .ToList();
         var positions = ES3.Load<Vector3[]>("shipGrabbableItemPos", file);
-        var trams = UnityEngine.Object.FindObjectsByType<Ringhoffer240Prop>(FindObjectsSortMode.None).ToList();
-        var looks = new int[slots.Length];
-        for (int i = 0; i < slots.Length; i++)
+        var values = ES3.Load<int[]>("shipScrapValues", file);
+        var looks = new int[slots.Count];
+        for (int i = 0; i < slots.Count; i++)
         {
-            var match = trams.OrderBy(prop => (prop.transform.position - positions[slots[i]]).sqrMagnitude).FirstOrDefault();
+            // Cars dropped from the same spot can share coordinates. Keep each look with its price.
+            var (positionIndex, valueIndex) = slots[i];
+            var match = trams.OrderBy(prop => (prop.transform.position - positions[positionIndex]).sqrMagnitude)
+                .ThenByDescending(prop => valueIndex < values.Length && prop.scrapValue == values[valueIndex])
+                .FirstOrDefault();
             looks[i] = (int)(match == null ? SeasonalTramProp.Look.Normal : match.CurrentLook);
             trams.Remove(match!);
         }
@@ -77,16 +87,25 @@ internal static class Ringhoffer240Looks
         if (!ES3.KeyExists(Key, file)) return;
         var looks = ES3.Load<int[]>(Key, file);
         // A different count means the ship was saved in between without this version of the mod.
-        if (looks == null || looks.Length != SavedSlots(file).Length) return;
+        if (looks == null || looks.Length != SavedSlots(file).Count) return;
         foreach (int look in looks) saved.Enqueue(look == (int)SeasonalTramProp.Look.Christmas);
     }
 
-    // Positions of this tram in the saved list of ship items.
-    private static int[] SavedSlots(string file)
+    // The game saves a position for every item, but a price only for scrap.
+    private static List<(int positionIndex, int valueIndex)> SavedSlots(string file)
     {
-        if (!ES3.KeyExists("shipGrabbableItemIDs", file)) return Array.Empty<int>();
-        int id = StartOfRound.Instance.allItemsList.itemsList.IndexOf(tram);
+        var slots = new List<(int, int)>();
+        if (!ES3.KeyExists("shipGrabbableItemIDs", file)) return slots;
+        var items = StartOfRound.Instance.allItemsList.itemsList;
         var ids = ES3.Load<int[]>("shipGrabbableItemIDs", file);
-        return Enumerable.Range(0, ids.Length).Where(i => ids[i] == id).ToArray();
+        int valueIndex = 0;
+        for (int i = 0; i < ids.Length; i++)
+        {
+            int id = ids[i];
+            if (id < 0 || id >= items.Count || items[id] == null || !items[id].isScrap) continue;
+            if (items[id] == tram) slots.Add((i, valueIndex));
+            valueIndex++;
+        }
+        return slots;
     }
 }

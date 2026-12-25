@@ -16,14 +16,26 @@ $editorVersion = $versionLine.Matches[0].Groups[1].Value
 $unity = Get-Command unity -CommandType Application -ErrorAction SilentlyContinue
 if (-not $unity) { throw 'Install Unity CLI and make sure unity is on PATH.' }
 
-# Blender includes Python. Prefer it over the Windows Store launcher on development PCs.
-if (-not $PythonPath) {
-    $PythonPath = Get-ChildItem "$env:ProgramFiles/Blender Foundation/Blender */*/python/bin/python.exe" -ErrorAction SilentlyContinue |
-        Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
-    if (-not $PythonPath) { $PythonPath = 'python' }
+# Older Blender installations can ship Python without tomllib. Try PATH as well.
+if ($PythonPath) {
+    $candidates = @($PythonPath)
+} else {
+    $candidates = @(Get-ChildItem "$env:ProgramFiles/Blender Foundation/Blender */*/python/bin/python.exe" -ErrorAction SilentlyContinue |
+        Sort-Object FullName -Descending | Select-Object -ExpandProperty FullName)
+    $candidates += @(Get-Command python -CommandType Application -All -ErrorAction SilentlyContinue |
+        Select-Object -ExpandProperty Source)
 }
-& $PythonPath -c 'import tomllib'
-if ($LASTEXITCODE -ne 0) { throw 'ZIP validation requires Python 3.11 or later. Set -PythonPath to python.exe.' }
+$PythonPath = $null
+foreach ($candidate in $candidates) {
+    try {
+        & $candidate -c 'import tomllib' 2>$null
+        if ($LASTEXITCODE -eq 0) { $PythonPath = $candidate; break }
+    } catch {
+        # Windows PowerShell can turn a failed import on stderr into a terminating error.
+        continue
+    }
+}
+if (-not $PythonPath) { throw 'ZIP validation requires Python 3.11 or later. Set -PythonPath to python.exe.' }
 
 New-Item -ItemType Directory -Path $builds -Force | Out-Null
 Write-Output "Building assets with Unity $editorVersion (Burst disabled for this run). Log: $log"

@@ -30,6 +30,13 @@ Ověřeno na macOS, bez Unity a bez hry:
 - [`Build-Mod.ps1`](../README.md#build-the-mod) bez parametrů spustil Unity 2022.3.9f1 s vypnutou kompilací Burst, ověřil oba zvuky, sestavil plugin a úspěšně ověřil ZIP. AssetBundle se bajt po bajtu shodoval s herním testem. DLL měla v metadatech novější identifikátor commitu, instrukce IL se shodovaly.
 - V izolované zkoušce se simulovanými výstupy Unity skript zastavil balení při chybovém návratovém kódu, prázdném nebo starém balíčku, chybějícím potvrzení dokončení, chybějícím gongu či zvonku a chybách FSBTool nebo Burst. Nezměněný manifest se starším časem zápisu prošel kontrolou obsahu.
 
+### Kontroly po revizi PR #8
+
+- Po přepnutí původního zvonku na PCM potvrdil log Unity nový import `Ringhoffer240Bell.wav`. Oba klipy prošly kontrolou a sestavení v Unity 2022.3.9f1 i ověření ZIPu proběhlo dvakrát. Úplně čistý import celého projektu bez mezipaměti se nezkoušel.
+- V PowerShellu 5.1 a 7.6.9 prošla simulace nefunkčního prvního kandidáta na Python. Při automatickém hledání skript pokračoval s funkčním interpretem z PATH, při výslovném zadání nefunkčního přes `-PythonPath` skončil chybou.
+- Blender 5.2.1 ověřil všech sedm modelů včetně vyhodnocení modifikátorů. Dočasný modifikátor Array na výzdobě vozu 240 ji protáhl nad střechu. Exportér přesah správně odmítl i s `--validate-only`. Změna se do zdroje neuložila.
+- Dva vozy 240 ležely na shodných souřadnicích. Před prvním uložením ve hře v81 dostal vánoční vůz za 213 příznak `deactivated`. Po načtení kopie zůstal jen běžný vůz za 121. Po odstranění příznaku, uložení a restartu se načetly obě podoby se správnými cenami. Kontrolní součty původních pozic a obnovených obecných dat se shodovaly se zálohou.
+
 ## Vánoční podoba soupravy Ringhoffer 2172 — 2026-12-25
 
 ### Ověřeno na macOS

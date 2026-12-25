@@ -37,7 +37,7 @@ The second atlas `<ID>Emissive.png` (512 × 512, same UVs) is required for `Ring
 ```
 
 - Both looks share one `.blend`, one FBX and one UV map. `--look Christmas` writes only the Christmas atlases and icon. Run both looks after changing the atlas layout. `--skip-icon` gives a quick preview.
-- The FBX has two meshes with one material: the car `Ringhoffer240` (2,888 triangles) and `Ringhoffer240Decoration` (1,112), which the plugin shows only at Christmas (`Ringhoffer240Prop`). Keep both names. The decoration must stay inside the bounds of the car, because the collider comes from the car alone; the exporter checks this.
+- The FBX has two meshes sharing one material. Keep the names `Ringhoffer240` (2,888 triangles) and `Ringhoffer240Decoration` (1,112). The plugin shows the decoration only at Christmas. Unity sizes the shared collider from both meshes, so the exporter checks that the decoration stays inside the bounds of the car after modifiers are applied.
 - Geometry is written in real meters and scaled once to `LENGTH` (0.540 m). After changing the size, update `EXPECTED_SIZE` in the exporter and `Ringhoffer240Length` in `MoreScrapAssetBuilder.cs`.
 - The car follows [photos of the real 240](https://commons.wikimedia.org/wiki/Category:Tram_240_(Prague)). No drawing with dimensions was found, so the proportions are measured on a side photo and the metres are estimates.
 - No photo of 240 in Christmas decoration was found. **That look is invented**, in the style of the decorated 2172.
@@ -45,7 +45,7 @@ The second atlas `<ID>Emissive.png` (512 × 512, same UVs) is required for `Ring
 - Keep the empties `LightHeadlight`, `LightHeadlightTarget`, `LightSaloon` and `LightPlatform`.
 - The grip is the one of the 2172: [preview](images/ringhoffer240-grip.jpg).
 - `Create-Ringhoffer240Gong.py` synthesises its gong from partials measured on an [Edinburgh tram gong](https://freesound.org/s/448366/). No recording of a historic Prague tram was found. The other two trams keep `Ringhoffer240Bell.wav`.
-- Keep the short gong in PCM format in Unity. The default Vorbis importer needs `libvorbis64.dll` and can leave the clip out of the bundle if the encoder fails to load. Check both clips in `Builds/MoreScrapItems/asset-validation.txt` after rebuilding.
+- Keep both short clips in PCM format in Unity. The default Vorbis importer needs `libvorbis64.dll` and can leave a clip out of the bundle if the encoder fails to load. Check both clips in `Builds/MoreScrapItems/asset-validation.txt` after rebuilding.
 - The 240 was released without a saved look, so its item must not set `saveItemVariable`: older saves would then load wrong values. `Ringhoffer240Looks` keeps the look under a separate key in the save file.
 
 ### Ringhoffer 2172 with trailer 1419
