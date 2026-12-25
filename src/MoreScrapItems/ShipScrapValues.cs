@@ -5,8 +5,8 @@ using UnityEngine;
 
 namespace Dan.MoreScrapItems;
 
-// v81 pairs ship prices by distance from the world origin. A held frame has different
-// first- and third-person positions, so it can displace several prices on a late join.
+// v81 pairs ship prices by distance from the world origin. A held frame or mug has
+// different first- and third-person positions, so it can displace several prices on a late join.
 internal static class ShipScrapValues
 {
     // The int[] contains N original prices, N pairs of low/high network ID words,
@@ -32,7 +32,7 @@ internal static class ShipScrapValues
                 if (scrap.Length == prices.Length && scrap.All(item => item.IsSpawned))
                 {
                     if (tagged) prices = LocalOrder(packet, prices, scrap);
-                    else if (scrap.Any(item => item is FrameProp) && scrap.Select(item => item.scrapValue).SequenceEqual(prices))
+                    else if (scrap.Any(item => item is FrameProp or CoffeeMugProp) && scrap.Select(item => item.scrapValue).SequenceEqual(prices))
                         prices = WithIds(prices, scrap);
                 }
             }

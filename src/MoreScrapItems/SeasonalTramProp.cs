@@ -6,7 +6,7 @@ namespace Dan.MoreScrapItems;
 
 // A tram with an everyday and a Christmas look. The host picks one when the item spawns; the choice
 // travels in the game's own spawn message, which also reaches late joiners, so no RPC is needed.
-// It is saved with the ship; the Ringhoffer 240 does that through Ringhoffer240Looks.
+// It is saved with the ship; the Ringhoffer 240 does that through a ShipItemStore.
 public abstract class SeasonalTramProp : LitTramProp
 {
     public enum Look : byte { None, Normal, Christmas }
