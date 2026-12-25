@@ -33,7 +33,7 @@ report = json.loads(report_path.read_text(encoding='utf-8')) if report_path.is_f
 # Generated models without an optimization-report entry: expected size in metres (x, y, z; None = unchecked).
 EXPECTED_SIZE = {'Ringhoffer240': (.540, .1276, .2419), 'Ringhoffer2172': (1.094, .1148, .2273),
                  'Mazacka': (.6242, .1203, .2019), 'MazackaChristmas': (.6242, .1203, .2019)}
-# Sirius frames use a 1024 px atlas, everything else 512. Both poses share the atlas <Id>BaseColor.png.
+# Sirius frames and the mug use a 1024 px atlas, everything else 512. Both poses share the atlas <Id>BaseColor.png.
 FRAME_BOUNDS = {   # contract of the grip and the collider: (min, max) in metres; the open stand sets the depth of the placed pose
     'MoonFrame': ((-.186, -.0165, -.140), (.186, .030, .140)),
     'SiriusUpright': ((-.145, -.0165, -.186), (.145, .030, .186)),
@@ -43,13 +43,17 @@ FRAME_BOUNDS = {   # contract of the grip and the collider: (min, max) in metres
 UNBAKED_AXIS_MODELS = {'Ringhoffer240', 'Ringhoffer2172', 'Mazacka', 'MazackaChristmas'}
 # Models made of several rigid meshes; every other model has exactly one, named after the item.
 MODEL_PARTS = {'Ringhoffer240': ('Ringhoffer240', 'Ringhoffer240Decoration'),
-               'Ringhoffer2172': ('Ringhoffer2172', 'Ringhoffer2172Trailer')}
-# Empties the asset builder turns into lights and joints; these models also need an emissive atlas.
+               'Ringhoffer2172': ('Ringhoffer2172', 'Ringhoffer2172Trailer'),
+               'QuotaMug': ('QuotaMug', 'QuotaMugCoffee')}
+# Parts with an origin of their own; the plugin lowers and tilts the coffee around the middle of its surface.
+PART_LOCATION = {'QuotaMugCoffee': (0, 0, .080)}
+# Empties the asset builder and the plugin use as lights, joints and marks. Trams also need an emissive atlas.
 MAZACKA_ANCHORS = ('LightHeadlight', 'LightHeadlightTarget', 'LightSaloon', 'LightCargo')
 MODEL_ANCHORS = {
     'Ringhoffer240': ('LightHeadlight', 'LightHeadlightTarget', 'LightSaloon', 'LightPlatform'),
     'Ringhoffer2172': ('TrailerPivot', 'LightHeadlight', 'LightHeadlightTarget', 'LightMotorSaloon', 'LightTrailerSaloon'),
     'Mazacka': MAZACKA_ANCHORS, 'MazackaChristmas': MAZACKA_ANCHORS,
+    'QuotaMug': ('CoffeeFull', 'CoffeeEmpty', 'SteamOrigin', 'MouthPoint'),
 }
 
 if args.model:
@@ -84,10 +88,11 @@ def check_and_export(name):
             raise RuntimeError(f'{obj.name}: expected triangles, one UV map, and one material.')
         if not obj.visible_get() or obj.hide_select:
             raise RuntimeError(f'{obj.name}: the mesh must be visible and selectable for export.')
-        if (obj.hide_render or any(abs(v) > 1e-6 for v in obj.location)
+        location = PART_LOCATION.get(obj.name, (0, 0, 0))
+        if (obj.hide_render or any(abs(v - w) > 1e-6 for v, w in zip(obj.location, location))
                 or any(abs(v) > 1e-6 for v in obj.rotation_euler)
                 or any(abs(v-1) > 1e-6 for v in obj.scale)):
-            raise RuntimeError(f'{obj.name}: keep the mesh visible at the original origin, rotation, and scale.')
+            raise RuntimeError(f'{obj.name}: keep the mesh visible at location {location}, without rotation or scale.')
     triangles = sum(len(obj.data.loop_triangles) for obj in evaluated)
 
     material = evaluated[0].data.materials[0]
@@ -100,12 +105,13 @@ def check_and_export(name):
     frame = name.removesuffix('Placed')
     is_frame = frame in FRAME_BOUNDS
     expected_texture_id = frame if is_frame else name
-    atlas_size = 1024 if is_frame else 512
+    atlas_size = 1024 if is_frame or name == 'QuotaMug' else 512
     base_texture = (textures_dir / f'{expected_texture_id}BaseColor.png').resolve()
     emissive_texture = (textures_dir / f'{expected_texture_id}Emissive.png').resolve()
     allowed = {base_texture, emissive_texture}
     paths = [Path(bpy.path.abspath(image.filepath)).resolve() for image in images]
-    if required_anchors and emissive_texture not in paths:
+    is_tram = 'LightHeadlight' in required_anchors
+    if is_tram and emissive_texture not in paths:
         raise RuntimeError(f'{name}: missing required emissive atlas {emissive_texture.name}.')
     if paths.count(base_texture) != 1 or len(set(paths)) != len(paths) or not set(paths) <= allowed:
         raise RuntimeError(f'{name}: expected one packed atlas {base_texture} and at most one matching Emissive atlas, got {paths}.')
@@ -123,6 +129,7 @@ def check_and_export(name):
         for key in required_anchors:
             if key not in anchors or not anchors[key].visible_get() or anchors[key].hide_select:
                 raise RuntimeError(f'{name}: expected a visible, selectable empty named {key}.')
+    if is_tram:
         lamp = anchors['LightHeadlight'].matrix_world.translation
         target_pos = anchors['LightHeadlightTarget'].matrix_world.translation
         if (target_pos - lamp).length < 1e-6:
