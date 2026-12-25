@@ -4,7 +4,7 @@ A Lethal Company mod by **danielsitek**. It adds a mug of hot coffee to drink, t
 
 | Item | Base value | Spawn weight | Triangles |
 | --- | --- | --- | --- |
-| Quota mug | 50–110 | 25 | 1,460 |
+| Quota mug | 50–110 | 35 | 1,460 |
 | Sírius frame | 90–180 | 30 | 830 |
 | Sírius portrait | 90–180 | 25 | 798 |
 | Lord Sírius | 220–400 | 15 | 1,770 |

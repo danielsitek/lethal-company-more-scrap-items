@@ -6,7 +6,7 @@ More Scrap Items adds seven original scrap finds to **Lethal Company**: a mug of
 
 | Item | Base value | Default spawn weight |
 | --- | ---: | ---: |
-| Quota mug (full) | 50–110 | 25 |
+| Quota mug (full) | 50–110 | 35 |
 | Sírius frame | 90–180 | 30 |
 | Sírius portrait | 90–180 | 25 |
 | Lord Sírius | 220–400 | 15 |

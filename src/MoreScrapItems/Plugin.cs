@@ -35,7 +35,7 @@ public sealed class Plugin : BaseUnityPlugin
         testSpawn = Config.Bind("Development", "SpawnInShipForTesting", false, "Host only: spawn one of each item (trams in both looks) near the player once per game launch, for local testing.");
         testHolding = Config.Bind("Development", "RunHoldingTest", false, "Local development only: use the game's normal grab and discard routines to inspect all items. Requires SpawnInShipForTesting.");
         holdingTestItem = Config.Bind("Development", "HoldingTestItem", "", "Optional item ID to limit the holding test to one item.");
-        var mugRarity = Config.Bind("Spawn", "QuotaMugRarity", 25,
+        var mugRarity = Config.Bind("Spawn", "QuotaMugRarity", 35,
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
         var frameRarity = Config.Bind("Spawn", "MoonFrameRarity", 30,
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
