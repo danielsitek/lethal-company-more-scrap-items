@@ -1,13 +1,14 @@
-"""Build the coffee mug: mesh, coffee, 1024 px atlases with the six prints, steam and inventory icon.
+"""Build the enamelled tin mug: mesh, coffee, 1024 px atlases with the seven prints, steam and inventory icon.
 
   blender --background --python-exit-code 1 --python scripts/Create-QuotaMug.py -- --project-root .
 
 --textures-only  keep the saved mesh; read the sources again, rewrite the atlases, pack them and render the icons
 --skip-icon      skip the icon render, still write the atlases and the Blender file
 
-Sources: Art/Source/QuotaMug (enamel, rim, coffee, stains, steam) and Art/Source/QuotaMugLabels.
-Every Label<n>.png becomes QuotaMugVariant<n>BaseColor.png; QuotaMugBaseColor.png is a copy of print 1.
-Metres, Z up, origin on the body axis at half height, handle towards +X, print towards -Y.
+Sources: Art/Source/QuotaMug (enamel grain, speckles, coffee, stains, steam) and Art/Source/QuotaMugLabels.
+LOOKS gives every Label<n>.png its enamel colours; the result is QuotaMugVariant<n>BaseColor.png. QuotaMugBaseColor.png is a copy of look 1.
+Metres, Z up, origin on the body axis at half height, handle towards +X.
+The print faces +Y, away from a right-handed holder; the side towards the holder (-Y) is plain enamel.
 """
 import argparse
 import json
@@ -39,20 +40,20 @@ ATLAS = 1024
 SUPER = 2            # atlas paint is computed at twice the size
 PAD = 7              # painted bleed around every island, in atlas pixels
 SEGMENTS = 28        # around the body; the coffee has the same corners, so no gap opens at the wall
-INNER = .080         # vertical inside wall, radius of the coffee
+INNER = .084         # vertical inside wall, radius of the coffee
 COFFEE_FULL, COFFEE_EMPTY = .080, -.080
 COFFEE_EDGE = INNER + .0004      # reaches into the wall
 EMPTIES = {'CoffeeFull': (0, 0, COFFEE_FULL), 'CoffeeEmpty': (0, 0, COFFEE_EMPTY), 'SteamOrigin': (0, 0, .085),
            'MouthPoint': (0, -.090, .108)}
-PRINT_WIDTH, PRINT_Z = .162, .008
-PRINT_RADIUS = .0925
+PRINT_WIDTH, PRINT_HEIGHT, PRINT_Z = .160, .172, -.004     # the print fits into this box, undistorted
+BODY = .089          # straight outside wall
+BEAD, WIRE = (.090, .105), .005      # wire rolled into the rim: centre (radius, height) and its own radius
 
 # Outline of the body as (radius, height), from the middle of the underside over the rim to the inside bottom.
-PROFILE = [(0, -.1035), (.0560, -.1045), (.0690, -.1065), (.0720, -.1100), (.0775, -.1100), (.0808, -.1065), (.0805, -.1005),
-           (.0880, -.0915), (.0925, -.0710), (.0935, -.0350), (.0915, .0300), (.0885, .0890),
-           (.0935, .0920), (.0950, .0985), (.0928, .1068), (.0875, .1100), (.0822, .1070), (INNER, .1000),
-           (INNER, -.0700), (.0765, -.0830), (.0670, -.0905), (0, -.0920)]
-FOOT, SHOULDER, LIP, FLOOR = 6, 11, 17, 18     # last ring of the underside, the outside, the rim and the inside wall
+PROFILE = [(0, -.1060), (.0790, -.1065), (.0825, -.1100), (.0858, -.1100), (.0881, -.1091), (BODY, -.1068), (BODY, .1000),
+           *((BEAD[0] + WIRE * math.cos(math.radians(a)), BEAD[1] + WIRE * math.sin(math.radians(a))) for a in (-50, 0, 45, 90, 135, 180)),
+           (INNER, .1008), (INNER, -.0700), (.0815, -.0820), (.0740, -.0893), (.0640, -.0918), (0, -.0920)]
+FOOT, SHOULDER, LIP, FLOOR = 3, 6, 13, 14     # last ring of the underside, the outside, the rim and the inside wall
 
 
 def step(lo, hi, v):
@@ -93,48 +94,41 @@ def noise(u, v, seed, octaves=4, wrap=None):
 
 # ---------------------------------------------------------------- shape
 
-def outer_radius(z):
-    r, h = np.array(PROFILE[FOOT:SHOULDER + 1]).T
-    return np.interp(z, h, r)
-
-
 def handle_stations():
-    """(inner x, inner z, outward x, outward z, thickness, half width, flatness) from the upper to the lower root.
+    """(x, z, outward x, outward z, thickness, half width, how far it follows the wall) from the upper to the lower tab.
 
-    The opening is a superellipse: a soft C that still leaves room for three gloved fingers.
+    One strip of sheet metal, given by its inner face: tab up the wall, flat thumb rest, ear, tab down the wall.
     """
-    cx, rx, cz, rz, power = .099, .047, -.001, .0635, 3.0
-    turns = [90, 76, 61, 46, 31, 15, 0, -15, -31, -46, -61, -76, -90]
-    #         thumb rest: wide and flat    outer bend, then the plain grip
-    thick = [.0260, .0245, .0255, .0268, .0268, .0262, .0260, .0260, .0262, .0262, .0258, .0254, .0265]
-    width = [.0195, .0192, .0188, .0178, .0168, .0160, .0157, .0156, .0156, .0157, .0160, .0166, .0180]
-    flat = [.80, .88, .88, .76, .66, .62, .62, .62, .62, .62, .62, .62, .62]
-    out = []
-    for degrees, t, w, f in zip(turns, thick, width, flat):
-        a = math.radians(degrees)
-        nx, nz = max(math.cos(a), 0), math.sin(a)
-        if abs(degrees) == 90:
-            nx = 0
-        x = (nx * rx) ** (1 / (power - 1))
-        z = math.copysign((abs(nz) * rz) ** (1 / (power - 1)), nz) if nz else 0
-        k = (x ** power + abs(z) ** power) ** (1 / power)
-        # The straight ends start a little further out and leave room for the flare.
-        out.append((cx + max(rx * x / k, .005), cz + rz * z / k, nx, nz, t, w, f))
-    top, bottom = cz + rz, cz - rz
-    # The roots flare into the wall; None puts the ring on the body itself.
-    return ([(None, top - .0125, 0, 1, .0380, .0275, .60), (.0955, top - .0040, 0, 1, .0302, .0218, .70)] + out
-            + [(.0980, bottom + .0040, 0, -1, .0308, .0204, .60), (None, bottom + .0125, 0, -1, .0400, .0265, .60)])
+    top, bottom, wall, bend = .0735, -.0505, BODY - .001, .0100     # the tabs sink 1 mm into the wall
+    upper, lower, lean = .026, .030, 6                             # corner radii, lean of the ear in degrees
+    strip, half = .007, .016
+    out = [(wall, top + .0230, 1, 0, .0026, .0105, 1), (wall, top + .0200, 1, 0, .0040, .0155, 1), (wall, top + bend, 1, 0, .0055, half, 1)]
+    k = bend * math.sqrt(.5)
+    out += [(wall + bend - k, top + bend - k, math.sqrt(.5), math.sqrt(.5), .0065, half, .5), (wall + bend, top, 0, 1, strip, half, 0)]
+    ear = []
+    x, z = .153 - upper, top - upper
+    for a in (90, 70, 52, 34, 17, 0, -lean):
+        ear.append((x + upper * math.cos(math.radians(a)), z + upper * math.sin(math.radians(a)), a))
+    # The straight side leans in and runs into the lower corner without a kink.
+    c, d = math.cos(math.radians(lean)), math.sin(math.radians(lean))
+    z = bottom + lower
+    x = ear[-1][0] - (ear[-1][1] - (z - lower * d)) * d / c - lower * c
+    side = [(x + lower * math.cos(math.radians(a)), z + lower * math.sin(math.radians(a)), a) for a in (-lean, -23, -40, -57, -74, -90)]
+    ear += [((ear[-1][0] + side[0][0]) / 2, (ear[-1][1] + side[0][1]) / 2, -lean)] + side
+    out += [(x, z, round(math.cos(math.radians(a)), 9), math.sin(math.radians(a)), strip, half, 0) for x, z, a in ear]
+    out += [(wall + bend, bottom, 0, -1, strip, half, 0), (wall + bend - k, bottom - bend + k, math.sqrt(.5), -math.sqrt(.5), .0065, half, .5),
+            (wall, bottom - bend, 1, 0, .0055, half, 1), (wall, bottom - .0200, 1, 0, .0040, .0155, 1), (wall, bottom - .0230, 1, 0, .0026, .0105, 1)]
+    return out
 
 
 def section(station):
-    """Eight corners of the handle bar, a soft rectangle."""
-    x, z, nx, nz, t, w, f = station
+    """Eight corners of the strip: flat faces, narrow rounded edges."""
+    x, z, nx, nz, t, w, follow = station
+    corner = BODY * np.array((math.cos(2 * math.pi / SEGMENTS), math.sin(2 * math.pi / SEGMENTS)))
     points = []
-    for y, d in ((w, .30), (w, .45 + .4 * f), (f * w, 1), (-f * w, 1), (-w, .45 + .4 * f), (-w, .30), (-.62 * w, 0), (.62 * w, 0)):
-        pz = z + nz * d * t
-        # Just below the facets of the body, so the flare runs out without a step.
-        px = math.sqrt((outer_radius(pz) - .0009) ** 2 - y * y) if x is None else x + nx * d * t
-        points.append((px, y, pz))
+    for y, d in ((w, .3), (w, .7), (.87 * w, 1), (-.87 * w, 1), (-w, .7), (-w, .3), (-.87 * w, 0), (.87 * w, 0)):
+        # The tabs lie on the two facets of the wall that meet at the handle.
+        points.append((x + nx * d * t - follow * (BODY - corner[0]) * abs(y) / corner[1], y, z + nz * d * t))
     return points
 
 
@@ -147,7 +141,7 @@ RUN = lengths(PROFILE)                    # length along the outline
 INSIDE = RUN[-1] - RUN                    # the same, from the middle of the inside bottom
 STATIONS = handle_stations()
 HANDLE_RUN = lengths([np.mean(section(s), axis=0) for s in STATIONS])
-GIRTH = lengths([section(STATIONS[7])[i] for i in (7, 0, 1, 2, 3, 4, 5, 6, 7)])
+GIRTH = lengths([section(STATIONS[8])[i] for i in (7, 0, 1, 2, 3, 4, 5, 6, 7)])
 
 
 # ---------------------------------------------------------------- atlas layout
@@ -180,18 +174,22 @@ def disc(x, y, size, radius):
     return Island(x, y, size, size, -radius, radius, -radius, radius)
 
 
-# The print side gets most of the pixels. Angles in turns; -.25 is the middle of the print, 0 the handle.
-FRONT_SCALE = 754 / (math.pi * PRINT_RADIUS)     # pixels per metre on the print
-FRONT_HEIGHT = round((RUN[SHOULDER] - RUN[FOOT]) * FRONT_SCALE)
+# Both halves of the wall, seen from outside. Angles in turns: 0 is the handle, .25 the middle of the print, -.25 the holder.
+PRINT_SCALE = 700 / (math.pi * BODY)     # pixels per metre on the print
+WALL_HEIGHT = round((RUN[SHOULDER] - RUN[FOOT]) * PRINT_SCALE)
 ISLANDS = dict(
-    front=Island(10, 10, 754, FRONT_HEIGHT, -.5, 0, RUN[FOOT], RUN[SHOULDER]),
-    back=Island(782, 10, 232, 354, 0, .5, RUN[FOOT], RUN[SHOULDER], turned=True),
-    underside=disc(782, 382, 128, RUN[FOOT] + .0005),
-    coffee=disc(10, 536, 400, COFFEE_EDGE),
-    inside=Island(428, 536, 586, 200, 0, 1, RUN[LIP], RUN[FLOOR]),
-    bottom=disc(428, 754, 186, INSIDE[FLOOR] + .0005),
-    handle=Island(632, 754, 382, 186, 0, HANDLE_RUN[-1], 0, GIRTH[-1]),
-    rim=Island(10, 958, 1004, 56, 0, 1, RUN[SHOULDER], RUN[LIP]))
+    print=Island(10, 10, 700, WALL_HEIGHT, 0, .5, RUN[FOOT], RUN[SHOULDER]),
+    plain=Island(726, 10, 288, WALL_HEIGHT, -.5, 0, RUN[FOOT], RUN[SHOULDER], turned=True),
+    coffee=disc(10, 555, 400, COFFEE_EDGE),
+    inside=Island(426, 555, 434, 190, 0, 1, RUN[LIP], RUN[FLOOR]),
+    underside=disc(876, 555, 138, RUN[FOOT] + .0005),
+    bottom=disc(426, 761, 180, INSIDE[FLOOR] + .0005),
+    handle=Island(622, 761, 392, 194, 0, HANDLE_RUN[-1], 0, GIRTH[-1]),
+    rim=Island(10, 974, 1004, 40, 0, 1, RUN[SHOULDER], RUN[LIP]))
+for i, (one, a) in enumerate(ISLANDS.items()):
+    for other, b in list(ISLANDS.items())[i + 1:]:
+        if abs(a.x * 2 + a.w - b.x * 2 - b.w) < a.w + b.w + 4 * PAD and abs(a.y * 2 + a.h - b.y * 2 - b.h) < a.h + b.h + 4 * PAD:
+            raise RuntimeError(f'Atlas islands {one} and {other} overlap')
 
 
 # ---------------------------------------------------------------- pictures
@@ -247,74 +245,144 @@ def sample(picture, u, v, wrap_v=True):
 
 # ---------------------------------------------------------------- painting
 
-STEEL, RUST, COFFEE_BROWN = rgb(58, 60, 62), rgb(116, 72, 42), rgb(112, 68, 34)
-AROUND = 2 * math.pi * PRINT_RADIUS
+STEEL, RUST, GROUND, COFFEE_BROWN = rgb(66, 64, 62), rgb(128, 68, 32), rgb(226, 220, 204), rgb(112, 68, 34)
+INSIDE_ENAMEL = rgb(236, 226, 200)       # the same in every mug
+BLACK = rgb(32, 33, 37)
+# Enamel of the wall, of the rim and of the outer face of the handle; strength of the white speckles.
+LOOKS = {
+    1: (rgb(236, 222, 186), rgb(32, 48, 102), rgb(32, 48, 102), 0),         # ai slop
+    2: (rgb(238, 224, 188), rgb(142, 26, 32), rgb(142, 26, 32), 0),         # Ringhoffer 240
+    3: (rgb(212, 211, 204), BLACK, rgb(220, 86, 28), 0),                    # Mazacka
+    4: (rgb(30, 70, 50), BLACK, BLACK, .9),                                 # coffee
+    5: (rgb(222, 164, 30), BLACK, BLACK, 0),                                # paranoid
+    6: (rgb(30, 44, 90), rgb(232, 227, 212), rgb(232, 227, 212), .9),       # company
+    7: (rgb(142, 192, 220), rgb(236, 233, 222), rgb(236, 233, 222), 0),     # lazy
+}
+AROUND = 2 * math.pi * BODY
+TABS = ((.0850, .0115), (-.0620, .0115))     # middle and half height of both joints of the handle
 
 
-def chips(c, x, y, spots, seed, wrap=None):
-    """Broken enamel at `spots` (x, y, radius in metres): dark steel, a rusty line and a lit lower edge."""
-    ragged = noise(x * 430, y * 430, seed, 4) - .5
-    for cx, cy, radius in spots:
+def coat(grain, colour, u, v):
+    """Enamel of one colour with the cloudy grain of the picture."""
+    return sample(grain, u, v)[..., :3] * colour
+
+
+def gleam(c, amount):
+    """Light (above 0) or shade; adds a little white, so it also shows on dark enamel."""
+    lit, dark = np.clip(amount, 0, 1)[..., None], np.clip(-amount, 0, 1)[..., None]
+    return (c + (1 - c) * lit * .7) * (1 - dark)
+
+
+def spots_field(x, y, spots, wrap=None):
+    """Distance to the nearest of `spots` (x, y, radius, stretch along x) in metres, below 0 inside."""
+    d = np.full(x.shape, 1.0)
+    for cx, cy, radius, stretch in spots:
         dx = x - cx
         if wrap:
             dx = (dx + wrap / 2) % wrap - wrap / 2
-        near = (np.abs(dx) < radius * 3) & (np.abs(y - cy) < radius * 3)
-        if not near.any():
-            continue
-        p, q, g = dx[near], y[near] - cy, ragged[near]
-        d = np.hypot(p * .70, q) - radius * (.95 + 2.0 * g)
-        light = d + .35 * q                  # the broken edge catches light from above
-        k = c[near]
-        k = mix(k, RUST, .45 * np.exp(-np.clip(d, 0, 1) / (radius * .22)))
-        k = mix(k, STEEL * (.85 + .7 * (g[:, None] + .5)), step(.00025, -.00025, d))
-        k = mix(k, rgb(246, 238, 216), .55 * np.exp(-((light + .0002) / .00030) ** 2) * (q < 0))
-        c[near] = k
+        d = np.minimum(d, np.hypot(dx / stretch, y - cy) - radius)
+    return d
+
+
+def scatter(rng, count, length, low, high, big):
+    """Damage along an edge: a few larger breaks with splinters around them, small nicks between."""
+    spots = []
+    for i in range(count):
+        x, y = (i + rng.uniform(.1, .9)) * length / count, rng.uniform(low, high)
+        size = rng.uniform(.6, 1) * big if i % 3 == 0 else rng.uniform(.0005, .0013)
+        spots.append((x, y, size, rng.uniform(1.3, 2.8)))
+        for _ in range(3 if i % 3 == 0 else 0):
+            spots.append((x + rng.uniform(-4, 4) * size, y + rng.uniform(-1.2, 1.2) * size, rng.uniform(.0004, .0011), rng.uniform(1, 2)))
+    return spots
+
+
+def chips(c, d, x, y, seed):
+    """Enamel broken where d < 0: a white rim of ground coat, a rusty line and dark steel in the middle."""
+    near = d < .008
+    if not near.any():
+        return c
+    p, q = x[near], y[near]
+    fine = noise(p * 700, q * 700, seed, 3) - .5
+    d = d[near] + .0042 * (noise(p * 230, q * 230, seed + 5, 4) - .5) + .0010 * fine
+    k = c[near]
+    k = mix(k, RUST, .42 * np.exp(-np.clip(d, 0, 1) / .0011) * step(.35, .65, noise(p * 90, q * 90, seed + 7, 2)))
+    k = mix(k, GROUND, .92 * step(.00022, -.00012, d))
+    ground = .00025 + .0022 * step(.42, .80, noise(p * 170, q * 170, seed + 9, 2))
+    steel = mix(STEEL * (1.05 + 1.1 * fine[:, None]), RUST * (1 + .8 * fine[:, None]), step(.42, .66, noise(p * 210, q * 210, seed + 11, 3)))
+    steel = mix(steel, RUST * .62, .8 * np.exp(-np.clip(-ground - d, 0, 1) / .0004))
+    c[near] = mix(k, steel, step(.0002, -.0002, d + ground))
     return c
 
 
-CONTACT = .20        # shade at the joint of body and handle, the same on both sides
+def dent(c, x, y, cx, cy, w, h, depth):
+    """A shallow dent, painted only: shade under its upper edge, light on the lower one."""
+    p, q = (x - cx) / w, (y - cy) / h
+    p, q = p + .25 * q, q - .18 * p
+    fall = np.exp(-(p * p + q * q) ** 1.5)
+    crease = np.exp(-((q + .10 * p * p + .52) / .07) ** 2) * step(1.1, .5, np.abs(p))
+    return gleam(c, depth * (-1.5 * q * fall + .55 * crease))
+
+
+CONTACT = .34        # shade at the joints of body and handle
 
 
 def body_light(z):
-    return (.86 + .16 * step(-.105, .06, z))[..., None]
+    return (.88 + .14 * step(-.105, .06, z))[..., None]
 
 
-def paint_outside(island, canvas, enamel):
+def paint_outside(island, canvas, look, seed, grain, speckles):
+    body, _, _, speckled = look
     turn, s, place = island.pixels()
     z = np.interp(s, RUN[FOOT:SHOULDER + 1], [p[1] for p in PROFILE[FOOT:SHOULDER + 1]])
     around = turn * AROUND
-    c = sample(enamel, turn * 2, -s * 2 / AROUND)[..., :3]
+    c = coat(grain, body, turn * 2, -s * 2 / AROUND)
+    if speckled:
+        for repeat, shift in ((1, 0), (1, .43), (2, .71)):
+            dots = sample(speckles, turn * repeat + shift, shift - s * repeat / AROUND)
+            c = mix(c, dots[..., :3] * .94, np.clip(dots[..., 3] * 1.4, 0, 1) * speckled)
     c = c * body_light(z)
-    # Warm grime climbs from the foot and hangs below the rim.
+    # Grime climbs from the bottom and hangs below the bead.
     cloud = noise(turn * 24, s * 45, 11, wrap=24)
-    c = mix(c, rgb(176, 138, 92), .34 * step(-.060, -.104, z + .035 * (cloud - .5)) + .10 * step(.62, .85, cloud))
+    c = mix(c, c * rgb(196, 160, 112), .46 * step(-.074, -.108, z + .035 * (cloud - .5)) + .16 * step(.62, .85, cloud))
+    c = dent(c, around, z, .238, -.056, .020, .013, .26)
+    c = dent(c, around, z, -.188, -.020, .026, .016, .26)
     up, down = RUN[SHOULDER] - s, s - RUN[FOOT]
-    c = c * (1 - .40 * np.exp(-np.clip(up, 0, 1) / .0045) - .34 * np.exp(-np.clip(down, 0, 1) / .0045))[..., None]
-    # Contact shadow around both roots of the handle.
+    c = c * (1 - .46 * np.exp(-np.clip(up, 0, 1) / .0032))[..., None]
+    c = gleam(c, .30 * np.exp(-((down - .0052) / .0011) ** 2))      # light on the tight bottom edge
+    c = c * (1 - .34 * np.exp(-np.clip(down, 0, 1) / .0020))[..., None]
+    # Contact shadow and rust around both tabs of the handle; the rust runs down the wall.
     arc = (around + AROUND / 2) % AROUND - AROUND / 2
-    for centre, half in ((.069, .019), (-.072, .020)):
-        d = np.hypot(np.maximum(np.abs(arc) - .010, 0) / .0165, np.maximum(np.abs(z - centre) - .006, 0) / (half - .006)) - 1
-        c = c * (1 - CONTACT * np.exp(-np.clip(d, 0, 9) / .55))[..., None]
-    spots = [(-.140, -.0905, .0030), (-.215, -.0930, .0022), (-.060, -.0925, .0024), (.055, -.0915, .0032), (.170, -.0925, .0024),
-             (.215, -.0900, .0030)]
-    canvas[place] = chips(c, around, z, spots, 13, AROUND)
+    for centre, half in TABS:
+        d = np.hypot(np.maximum(np.abs(arc) - .0145, 0), np.maximum(np.abs(z - centre) - half + .0015, 0)) - .0015
+        c = c * (1 - CONTACT * np.exp(-np.clip(d, 0, 1) / .0050))[..., None]
+        patchy = step(.38, .70, noise(turn * 84, s * 150, 15, 3, wrap=84))
+        c = mix(c, RUST, .75 * patchy * np.exp(-np.clip(d, 0, 1) / .0013))
+        below = centre - half - z
+        run = step(.50, .78, noise(turn * 140, s * 3, 17, 2, wrap=140)) * (np.abs(arc) < .0155)
+        c = mix(c, RUST, .34 * run * step(-.001, .001, below) * np.exp(-np.clip(below, 0, 1) / .012))
+    rng = np.random.RandomState(100 + seed)
+    # The mug stands and knocks on its bottom edge: broken there almost all around.
+    height = s - RUN[SHOULDER] + PROFILE[SHOULDER][1]       # goes on evenly around the bottom edge
+    field = np.minimum(spots_field(around, height, scatter(rng, 18, AROUND, -.1115, -.1055, .0046), AROUND),
+                       spots_field(around, height, [(.238, -.064, .0016, 1.4), (.040, .0955, .0018, 1.5), (.205, .0930, .0012, 1.2), (-.178, -.012, .0017, 1.6),
+                                               (-.098, .058, .0012, 1.2), (-.166, .0955, .0026, 1.7), (-.060, -.078, .0014, 1.3)], AROUND))
+    canvas[place] = chips(c, field, around, height, 13 + 20 * seed)
 
 
-def paint_rim(island, canvas, teal):
+def paint_rim(island, canvas, look, seed, grain):
     turn, s, place = island.pixels()
     t = (s - RUN[SHOULDER]) / (RUN[LIP] - RUN[SHOULDER])
-    c = sample(teal, turn * 3, np.clip(t, 0, 1), wrap_v=False)[..., :3]
-    # Light from above: the crown is bright, the underside falls into shadow.
-    crown = np.exp(-((t - .60) / .20) ** 2)
-    c = c * (.72 + .42 * crown)[..., None]
-    streak = noise(turn * 12, t * 2, 21, 2, wrap=12)
-    c = mix(c, rgb(150, 206, 200), .34 * np.exp(-((t - .56) / .05) ** 2) * step(.30, .75, streak))
-    c = c * (1 - .45 * np.exp(-np.clip(t, 0, 1) / .10) - .30 * np.exp(-np.clip(1 - t, 0, 1) / .08))[..., None]
+    c = coat(grain, look[1], turn * 5, s * 5 / AROUND)
+    # Thin wire: a sharp light on the crown, falling off quickly to both sides.
+    streak = .55 + .45 * step(.25, .70, noise(turn * 14, t * 2, 21, 2, wrap=14))
+    c = c * (.74 + .32 * np.exp(-((t - .52) / .24) ** 2))[..., None]
+    c = gleam(c, .34 * streak * np.exp(-((t - .50) / .050) ** 2) + .10 * np.exp(-((t - .34) / .03) ** 2))
+    c = c * (1 - .50 * np.exp(-np.clip(t, 0, 1) / .09) - .35 * np.exp(-np.clip(1 - t, 0, 1) / .07))[..., None]
     around, across = turn * AROUND, s - RUN[SHOULDER]
-    spots = [(.905, .55, .0040), (.880, .48, .0022), (.665, .30, .0036), (.36, .62, .0044), (.385, .75, .0020), (.12, .50, .0030),
-             (.545, .78, .0024), (.79, .70, .0020), (.23, .28, .0024)]
+    rng = np.random.RandomState(200 + seed)
     length = RUN[LIP] - RUN[SHOULDER]
-    canvas[place] = chips(c, around, across, [(a * AROUND, b * length, r) for a, b, r in spots], 23, AROUND)
+    field = spots_field(around, across, scatter(rng, 15, AROUND, .25 * length, .75 * length, .0036), AROUND)
+    canvas[place] = chips(c, field, around, across, 23 + 20 * seed)
 
 
 def stain(c, strength):
@@ -322,10 +390,10 @@ def stain(c, strength):
     return c * (1 - np.asarray(strength)[..., None] * (1 - mix(np.ones(3), COFFEE_BROWN, .80)))
 
 
-def paint_inside(island, canvas, enamel):
+def paint_inside(island, canvas, grain):
     turn, s, place = island.pixels()
     z = PROFILE[LIP][1] - (s - RUN[LIP])
-    c = sample(enamel, turn * 2, s * 2 / AROUND)[..., :3]
+    c = coat(grain, INSIDE_ENAMEL, turn * 2, s * 2 / AROUND)
     c = c * (.80 + .19 * step(-.080, .095, z))[..., None]
     wave = .0022 * (noise(turn * 9, z * 0, 31, 3, wrap=9) - .5)
     film = .10 * step(.084, .076, z + wave)
@@ -340,10 +408,10 @@ def paint_inside(island, canvas, enamel):
     canvas[place] = c
 
 
-def paint_bottom(island, canvas, enamel, marks):
+def paint_bottom(island, canvas, grain, marks):
     x, y, place = island.pixels()
     r = np.hypot(x, y)
-    c = sample(enamel, x * 4 + .3, y * 4 + .6)[..., :3]
+    c = coat(grain, INSIDE_ENAMEL, x * 4 + .3, y * 4 + .6)
     c = c * (1 - .24 * step(.045, .080, r) + .08 * step(.082, .094, r))[..., None]
     film = .08 + .16 * step(.054, .074, r) + .12 * step(.40, .75, noise(x * 45, y * 45, 43))
     c = stain(c, film * step(.094, .080, r))
@@ -353,41 +421,54 @@ def paint_bottom(island, canvas, enamel, marks):
     canvas[place] = mix(c, mark[..., :3] * .82, np.clip(mark[..., 3] * 1.7, 0, .8) * (r < size * 1.02))
 
 
-def paint_underside(island, canvas, enamel, teal):
+def paint_underside(island, canvas, look, seed, grain):
     x, y, place = island.pixels()
     r = np.hypot(x, y)
-    turn = np.arctan2(y, x) / (2 * math.pi)
-    c = sample(enamel, x * 4, y * 4)[..., :3] * .80
-    c = mix(c, rgb(150, 112, 72), .30 * noise(x * 50, y * 50, 51))
-    foot = sample(teal, turn * 3, np.full(x.shape, .5))[..., :3]
-    c = mix(c, foot, step(RUN[2] - .0012, RUN[2] - .0004, r))
-    c = c * (1 - .40 * np.exp(-np.abs(r - RUN[2]) / .004))[..., None]
-    # The foot has been set down many times.
-    worn = np.exp(-((r - (RUN[3] + RUN[4]) / 2) / .0026) ** 2) * step(.40, .62, noise(x * 130, y * 130, 53, 3))
-    canvas[place] = mix(c, STEEL * 1.2, worn * .85)
+    c = coat(grain, look[0], x * 4, y * 4) * .82
+    c = mix(c, c * rgb(170, 128, 82), .8 * noise(x * 50, y * 50, 51))
+    c = c * (1 - .45 * np.exp(-np.abs(r - RUN[1]) / .0022))[..., None]
+    # Bare steel where the edge has been set down many times.
+    worn = np.abs(r - (RUN[2] + RUN[3]) / 2) - .0036 * step(.30, .62, noise(x * 70, y * 70, 53 + seed, 3))
+    worn = np.minimum(worn, spots_field(x, y, [(.021, .034, .0030, 1.4), (-.038, -.020, .0022, 1.2), (.047, -.038, .0018, 1)]))
+    canvas[place] = chips(c, worn, x, y, 57 + 20 * seed)
 
 
-def paint_handle(island, canvas, enamel):
+def paint_handle(island, canvas, look, seed, grain):
+    body, _, accent, speckled = look
     run, girth, place = island.pixels()
-    around = girth / GIRTH[-1]
-    c = sample(enamel, run * 4, around * .45)[..., :3]
-    ends = np.clip(np.minimum(run, HANDLE_RUN[-1] - run), 0, 1)
-    middle = (GIRTH[3] + GIRTH[4]) / 2
-    outer = np.exp(-((girth - middle) / (.24 * GIRTH[-1])) ** 2)
-    low = run / HANDLE_RUN[-1]
-    # The roots take the colour of the wall and only then turn into the bar.
-    own = step(.003, .026, ends)
-    light = (.80 + .22 * outer) * (1 - .14 * step(.4, 1, low))
-    wall = body_light(np.where(low < .5, .069, -.072))[..., 0]
-    c = c * (light * own + wall * (1 - own))[..., None]
-    c = mix(c, rgb(176, 138, 92), .22 * own * step(.45, .80, noise(run * 60, around * 5, 61)) * (1 - outer * .6))
-    c = c * (1 - CONTACT * np.exp(-np.clip(ends - .003, 0, 1) / .009))[..., None]
-    thumb = np.hypot((run - HANDLE_RUN[3] - .002) / .019, (girth - middle) / .013)
-    c = mix(c, rgb(252, 247, 232), .38 * step(1.25, .55, thumb))      # polished by thumbs
-    a, b = HANDLE_RUN, GIRTH
-    spots = [(a[6], b[3], .0036), (a[6] + .009, b[3] + .003, .0018), (a[9], b[4] + .001, .0030), (a[12], b[3], .0040), (a[12] - .010, b[3], .0018),
-             (a[4], b[4] + .002, .0022), (a[8], b[2], .0020)]
-    canvas[place] = chips(c, run, girth, spots, 63)
+    total, a, b = HANDLE_RUN[-1], HANDLE_RUN, GIRTH
+    ends = np.clip(np.minimum(run, total - run), 0, 1)
+    middle, half = (b[3] + b[4]) / 2, (b[4] - b[3]) / 2
+    across = np.abs(girth - middle)
+    # The outer face has the second colour, painted by hand up to the rounded edge.
+    wave = .0007 * (noise(run * 110, girth * 0, 61, 3) - .5)
+    outer = step(half + .0008, half + .0002, across + wave) * step(a[4] - .0005, a[4] + .0003, ends + 4 * wave)
+    grained = sample(grain, run * 4, girth * 4)[..., :3]
+    c = mix(grained * body, grained * accent, outer)
+    inner = step(b[1], b[0], girth) + step(b[6], b[7], girth)
+    c = c * ((1 - .20 * inner) * (1 - .12 * step(.45, 1, run / total)))[..., None]
+    c = mix(c, c * rgb(196, 160, 112), .5 * step(.45, .80, noise(run * 60, girth * 60, 63)))
+    for edge in ((b[2] + b[3]) / 2, (b[4] + b[5]) / 2):
+        c = gleam(c, .30 * np.exp(-((girth - edge) / .0007) ** 2))      # rolled edges catch the light
+    thumb = np.hypot((run - (a[4] + a[5]) / 2) / .020, (girth - middle) / .013)
+    c = gleam(c, .10 * step(1.25, .4, thumb))                      # polished by thumbs
+    # The fold at the wall lies in shade and collects rust, so do the edges of the tabs.
+    fold = np.abs(ends - a[3])
+    c = c * (1 - .34 * np.exp(-(fold / .0042) ** 2) - .22 * np.exp(-ends / .0016))[..., None]
+    patchy = step(.40, .70, noise(run * 260, girth * 260, 65, 3))
+    joint = np.exp(-ends / .0012) + (ends < a[3]) * np.exp(-np.abs(half + .0014 - across) / .0009) + .5 * np.exp(-(fold / .0022) ** 2)
+    c = mix(c, RUST, .62 * patchy * np.clip(joint, 0, 1))
+    # Two spot welds on each tab, enamelled over.
+    for side in (-1, 1):
+        q = (ends - (a[1] + a[2]) / 2) * np.where(run < total / 2, 1, -1)
+        d = np.hypot(q, girth - middle - side * .0070)
+        c = gleam(c, -.30 * np.exp(-((d - .0022) / .0007) ** 2) - .14 * step(.0022, .0010, d) + .30 * np.exp(-((d - .0032) / .0006) ** 2) * (q > 0))
+    rng = np.random.RandomState(300 + seed)
+    edges = b[2], b[3], b[4], b[5]
+    spots = [(a[i] + rng.uniform(-.004, .004), edges[k] + rng.uniform(-.0008, .0008), rng.uniform(.0009, .0030), rng.uniform(1.2, 2.6))
+             for i, k in ((4, 3), (6, 2), (7, 0), (8, 3), (10, 1), (14, 2), (15, 0), (16, 3), (18, 1))]
+    spots.append((a[8] + rng.uniform(-.006, .006), middle + rng.uniform(-.006, .006), .0024, 1.6))
+    canvas[place] = chips(c, spots_field(run, girth, spots), run, girth, 63 + 20 * seed)
 
 
 def paint_coffee(island, canvas, picture):
@@ -399,47 +480,57 @@ def paint_coffee(island, canvas, picture):
     canvas[place] = c * (1 - .30 * np.exp(-np.clip(1 - r, 0, 1) / .02))[..., None]
 
 
-def add_print(canvas, label):
+def add_print(canvas, label, enamel, plain):
     """Lay one label on the print side, undistorted and slightly worn."""
-    island = ISLANDS['front']
+    island = ISLANDS['print']
     solid = np.argwhere(label[..., 3] > .02)
     (y0, x0), (y1, x1) = solid.min(0), solid.max(0) + 1
     label = label[y0:y1, x0:x1]
-    w = round(PRINT_WIDTH * FRONT_SCALE)
-    h = round(w * label.shape[0] / label.shape[1])
+    scale = min(PRINT_WIDTH / label.shape[1], PRINT_HEIGHT / label.shape[0]) * PRINT_SCALE
+    h, w = (round(n * scale) for n in label.shape[:2])
     ink = np.clip(resize(np.dstack([label[..., :3] * label[..., 3:], label[..., 3]]), h, w), 0, 1)
     middle = np.interp(PRINT_Z, [p[1] for p in PROFILE[FOOT:SHOULDER + 1]], RUN[FOOT:SHOULDER + 1])
     x = round(island.x + island.w / 2 - w / 2)
     y = round(island.y + (island.b1 - middle) / (island.b1 - island.b0) * island.h - h / 2)
     place = slice(y, y + h), slice(x, x + w)
     under = canvas[place]
-    px, py = np.meshgrid(np.arange(w) / FRONT_SCALE, np.arange(h) / FRONT_SCALE)
+    px, py = np.meshgrid(np.arange(w) / PRINT_SCALE, np.arange(h) / PRINT_SCALE)
     scuffs = step(.70, .80, noise(px * 420 + py * 160, py * 900, 71, 3)) * step(.45, .70, noise(px * 40, py * 40, 73, 2))
     keep = 1 - .45 * scuffs
     out = canvas.copy()
-    # The shade of the enamel (grime, contact shadows) also falls on the ink.
-    shade = np.clip(under.mean(2, keepdims=True) / .88, .75, 1.04)
+    # The shade of the enamel (grime, dents) also falls on the ink, but the ink covers the speckles.
+    shade = np.clip(plain[place].mean(2, keepdims=True) / enamel.mean(), .88, 1.03)
     out[place] = under * (1 - ink[..., 3:] * keep[..., None]) + ink[..., :3] * keep[..., None] * shade
     return out
 
 
+def shrink(canvas):
+    return np.clip(canvas, 0, 1).reshape(ATLAS, SUPER, ATLAS, SUPER, 3).mean((1, 3))
+
+
 def write_textures():
-    enamel, teal = read_png('Enamel.png'), read_png('Rim.png')
-    canvas = np.full((ATLAS * SUPER, ATLAS * SUPER, 3), rgb(196, 184, 156))
-    for side in ('front', 'back'):
-        paint_outside(ISLANDS[side], canvas, enamel)
-    paint_underside(ISLANDS['underside'], canvas, enamel, teal)
-    paint_coffee(ISLANDS['coffee'], canvas, read_png('Coffee.png'))
-    paint_inside(ISLANDS['inside'], canvas, enamel)
-    paint_bottom(ISLANDS['bottom'], canvas, enamel, read_png('Stain.png'))
-    paint_handle(ISLANDS['handle'], canvas, enamel)
-    paint_rim(ISLANDS['rim'], canvas, teal)
-    canvas = np.clip(canvas, 0, 1).reshape(ATLAS, SUPER, ATLAS, SUPER, 3).mean((1, 3))
+    grain, speckles = read_png('EnamelPlain.png'), read_png('EnamelSpeckled.png')
+    grain = grain[..., :3] / grain[..., :3].mean((0, 1))
     numbers = sorted(int(path.stem.removeprefix('Label')) for path in labels.glob('Label*.png'))
-    if not numbers or numbers[0] != 1:
-        raise RuntimeError(f'Label1.png is missing in {labels}')
-    for n in numbers:
-        write_png(textures / f'QuotaMugVariant{n}BaseColor.png', add_print(canvas, read_png(f'Label{n}.png', labels)))
+    if numbers != sorted(LOOKS):
+        raise RuntimeError(f'Expected the labels {sorted(LOOKS)} in {labels}, found {numbers}')
+    shared = np.full((ATLAS * SUPER, ATLAS * SUPER, 3), rgb(120, 116, 108))
+    paint_coffee(ISLANDS['coffee'], shared, read_png('Coffee.png'))
+    paint_inside(ISLANDS['inside'], shared, grain)
+    paint_bottom(ISLANDS['bottom'], shared, grain, read_png('Stain.png'))
+    for n, look in LOOKS.items():
+        canvas = shared.copy()
+        for side in ('print', 'plain'):
+            paint_outside(ISLANDS[side], canvas, look, n, grain, speckles)
+        paint_underside(ISLANDS['underside'], canvas, look, n, grain)
+        paint_handle(ISLANDS['handle'], canvas, look, n, grain)
+        paint_rim(ISLANDS['rim'], canvas, look, n, grain)
+        plain = canvas
+        if look[3]:
+            plain = canvas.copy()
+            paint_outside(ISLANDS['print'], plain, (*look[:3], 0), n, grain, speckles)
+        canvas, plain = shrink(canvas), shrink(plain)
+        write_png(textures / f'QuotaMugVariant{n}BaseColor.png', add_print(canvas, read_png(f'Label{n}.png', labels), look[0], plain))
     (textures / 'QuotaMugBaseColor.png').write_bytes((textures / 'QuotaMugVariant1BaseColor.png').read_bytes())
     steam = read_png('MugSteam.png')
     if steam.shape != (512, 512, 4):
@@ -457,7 +548,7 @@ class Builder:
     def __init__(self):
         self.bm = bmesh.new()
         self.layer = self.bm.loops.layers.uv.new('UVMap')
-        self.normals = {}
+        self.patch, self.patches = 0, self.bm.faces.layers.int.new('patch')
 
     def ring(self, points):
         return [self.bm.verts.new(p) for p in points]
@@ -468,6 +559,7 @@ class Builder:
     def face(self, verts, uvs):
         face = self.bm.faces.new(verts)
         face.smooth = True
+        face[self.patches] = self.patch
         for loop, uv in zip(face.loops, uvs):
             loop[self.layer].uv = uv
 
@@ -485,19 +577,22 @@ class Builder:
             self.face(verts, [place(v) for v in verts])
 
     def mesh(self, name):
-        """Normals weighted by area keep the long walls straight and round only the bends."""
-        normals = []
-        for v in self.bm.verts:
-            total = Vector()
-            for face in v.link_faces:
-                face.normal_update()
-                total += face.normal * face.calc_area()
-            normals.append(self.normals.get(v, total.normalized()))
+        """Normals weighted by area keep the walls straight and round only the bends; patches meet in a crease."""
+        self.bm.verts.index_update()
+        normals = {}
+        for face in self.bm.faces:
+            face.normal_update()
+            for v in face.verts:
+                key = v.index, face[self.patches]
+                normals[key] = normals.get(key, Vector()) + face.normal * face.calc_area()
         bmesh.ops.triangulate(self.bm, faces=[f for f in self.bm.faces if len(f.verts) > 3], quad_method='FIXED')
+        self.bm.faces.index_update()
+        corners = [normals[loop.vert.index, face[self.patches]].normalized() for face in self.bm.faces for loop in face.loops]
+        self.bm.faces.layers.int.remove(self.patches)
         mesh = bpy.data.meshes.new(name)
         self.bm.to_mesh(mesh)
         self.bm.free()
-        mesh.normals_split_custom_set_from_vertices(normals)
+        mesh.normals_split_custom_set(corners)
         return mesh
 
 
@@ -522,12 +617,13 @@ def build_mug():
     b.fan(rings[1], b.bm.verts.new((0, 0, PROFILE[0][1])), False, flat('underside', RUN[1]))
     for j in range(1, last - 1):
         run = RUN[j], RUN[j + 1]
+        b.patch = (j >= SHOULDER) + (j >= LIP)
         if j < FOOT:
             place = polar('underside', run)
         elif j < SHOULDER:
             def place(column, corner, end):
-                back = column < SEGMENTS // 2
-                return ISLANDS['back' if back else 'front'].uv(corner / SEGMENTS - (0 if back else 1), run[end])
+                far = column < SEGMENTS // 2
+                return ISLANDS['print' if far else 'plain'].uv(corner / SEGMENTS - (0 if far else 1), run[end])
         elif j < FLOOR:
             def place(column, corner, end):
                 return ISLANDS['rim' if j < LIP else 'inside'].uv(corner / SEGMENTS, run[end])
@@ -536,13 +632,15 @@ def build_mug():
         b.band(rings[j], rings[j + 1], place)
     b.fan(rings[last - 1], b.bm.verts.new((0, 0, PROFILE[last][1])), True, flat('bottom', INSIDE[last - 1]))
 
+    b.patch = 3
     bars = [b.ring(section(s)) for s in STATIONS]
     for j, (a, c) in enumerate(zip(bars, bars[1:])):
         # The seam runs along the inner face, on the side away from the print.
         b.band(a[7:] + a[:7], c[7:] + c[:7], lambda column, corner, end: ISLANDS['handle'].uv(HANDLE_RUN[j + end], GIRTH[corner]))
-    for v in bars[0] + bars[-1]:
-        # Shaded like the wall it runs into, so no notch shows at the joint.
-        b.normals[v] = Vector((v.co.x, v.co.y, 0)).normalized()
+    b.patch = 4
+    for ring, run, inward in ((bars[0], 0, 1), (bars[-1], HANDLE_RUN[-1], -1)):
+        order = range(7, -1, -1) if inward > 0 else range(8)
+        b.face([ring[i] for i in order], [ISLANDS['handle'].uv(run + inward * .001 * (i in (2, 3)), GIRTH[i + 1]) for i in order])
     return b.mesh('QuotaMug')
 
 
@@ -651,7 +749,7 @@ def render_icon():
     background = scene.world.node_tree.nodes.get('Background') or scene.world.node_tree.nodes.new('ShaderNodeBackground')
     background.inputs['Color'].default_value = (.80, .85, .92, 1)
     background.inputs['Strength'].default_value = .55
-    for location, energy, size in (((-.50, -.60, .70), 9, .4), ((.7, -.35, .15), 2.5, .4)):
+    for location, energy, size in (((.50, .60, .70), 9, .4), ((-.7, .35, .15), 2.5, .4)):
         light = bpy.data.lights.new('IconLight', 'AREA')
         light.energy, light.size, light.shape = energy, size, 'DISK'
         lamp = bpy.data.objects.new('IconLight', light)
@@ -660,11 +758,11 @@ def render_icon():
         scene.collection.objects.link(lamp)
     camera = bpy.data.objects.new('IconCamera', bpy.data.cameras.new('IconCamera'))
     scene.collection.objects.link(camera)
-    direction = Vector((.16, -1, .58)).normalized()
-    camera.location = direction * 1.5 + Vector((.037, 0, .030))
+    direction = Vector((-.10, 1, .56)).normalized()
+    camera.location = direction * 1.5 + Vector((.032, 0, .024))
     camera.rotation_euler = (-direction).to_track_quat('-Z', 'Y').to_euler()
     camera.data.type = 'ORTHO'
-    camera.data.ortho_scale = .325
+    camera.data.ortho_scale = .330
     scene.camera = camera
     add_steam(scene, camera, [(2, -.028, .142, .110, .120, .95), (3, .030, .134, .095, .105, .80)])
     scene.render.engine = 'CYCLES'
