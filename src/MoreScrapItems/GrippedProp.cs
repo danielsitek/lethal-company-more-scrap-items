@@ -8,6 +8,7 @@ public abstract class GrippedProp : PhysicsProp
     [SerializeField] private HandGrip grip = null!;
 
     public bool GripActive => grip.Active;
+    protected HandGrip Grip => grip;
 
     public void Configure(HandGrip handGrip) => grip = handGrip;
 

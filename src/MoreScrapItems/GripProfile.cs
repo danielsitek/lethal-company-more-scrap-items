@@ -31,5 +31,11 @@ public sealed class GripProfile
         new(-6.3f, 0, -54.4f), new(-.3f, 90, -22.1f), new(-8.6f, .5f, -54.4f), new(-1.9f, 90, -22.1f), new(-12.9f, 2.7f, -54.4f)
     });
 
-    public static GripProfile For(string itemId) => FrameGrip.Poses.TryGetValue(itemId, out var frame) ? frame.Hand : Tram;
+    public static GripProfile For(string itemId) => itemId switch
+    {
+        "QuotaMug" => MugGrip.Hand,
+        "Ringhoffer240" or "Ringhoffer2172" or "Mazacka" => Tram,
+        _ => FrameGrip.Poses.TryGetValue(itemId, out var frame) ? frame.Hand
+            : throw new System.ArgumentException("No grip for " + itemId)
+    };
 }

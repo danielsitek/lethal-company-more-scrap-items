@@ -27,6 +27,7 @@ public sealed class Plugin : BaseUnityPlugin
     private ConfigEntry<Vector3>? handRotation;
     private ConfigEntry<Vector3>? fingerCurl;
     private bool testSpawnDone;
+    private ShipItemStore? tramLooks, mugSips;
     private const string ChristmasSuffix = "Christmas";
 
     private void Awake()
@@ -34,7 +35,7 @@ public sealed class Plugin : BaseUnityPlugin
         testSpawn = Config.Bind("Development", "SpawnInShipForTesting", false, "Host only: spawn one of each item (trams in both looks) near the player once per game launch, for local testing.");
         testHolding = Config.Bind("Development", "RunHoldingTest", false, "Local development only: use the game's normal grab and discard routines to inspect all items. Requires SpawnInShipForTesting.");
         holdingTestItem = Config.Bind("Development", "HoldingTestItem", "", "Optional item ID to limit the holding test to one item.");
-        var mugRarity = Config.Bind("Spawn", "QuotaMugRarity", 25,
+        var mugRarity = Config.Bind("Spawn", "QuotaMugRarity", 35,
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
         var frameRarity = Config.Bind("Spawn", "MoonFrameRarity", 30,
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
@@ -52,7 +53,7 @@ public sealed class Plugin : BaseUnityPlugin
         var tramSetSeason = BindSeason("Ringhoffer2172", "Ringhoffer 2172 tram", "the everyday one");
         var mazackaSeason = BindSeason("Mazacka", "Mazacka", "the orange one");
         SeasonalTramProp.RollChristmas = id => id switch {
-            "Ringhoffer240" => Ringhoffer240Looks.TryTake(out var christmas) ? christmas : tramSeason(),
+            "Ringhoffer240" => tramLooks!.TryTake(out int look) ? look == (int)SeasonalTramProp.Look.Christmas : tramSeason(),
             "Ringhoffer2172" => tramSetSeason(),
             "Mazacka" => mazackaSeason(),
             _ => false
@@ -71,6 +72,9 @@ public sealed class Plugin : BaseUnityPlugin
         Register("Mazacka", "Mazacka tram", 71005, 110, 220, 1.08f, mazackaRarity.Value);
         Register("SiriusUpright", "Sírius portrait", 71006, 90, 180, 1.06f, uprightRarity.Value);
         Register("LordSirius", "Lord Sírius", 71007, 220, 400, 1.06f, lordRarity.Value);
+        HeadLean.Track();
+        MugFloor.Track();
+        On.RoundManager.DespawnPropsAtEndOfRound += CoffeeMugProp.EndRound;
         On.StartOfRound.SyncShipUnlockablesClientRpc += ShipScrapValues.Sync;
         Logger.LogInfo($"More Scrap Items {Version} registered: {string.Join(", ", registered.Select(item => item.itemName))}.");
         if (testSpawn.Value) On.StartOfRound.Start += StartRoundForTesting;
@@ -131,7 +135,7 @@ public sealed class Plugin : BaseUnityPlugin
         item.isScrap = true; item.minValue = min; item.maxValue = max; item.weight = weight;
         item.requiresBattery = false; item.canBeGrabbedBeforeGameStart = true;
         item.isConductiveMetal = id == "QuotaMug";
-        item.spawnPositionTypes = new List<ItemGroup>(); item.toolTips = Array.Empty<string>();
+        item.spawnPositionTypes = new List<ItemGroup>(); item.toolTips = id == "QuotaMug" ? new[] { "Drink : [LMB]" } : Array.Empty<string>();
         item.meshVariants = Array.Empty<Mesh>(); item.materialVariants = Array.Empty<Material>();
         item.clinkAudios = Array.Empty<AudioClip>();
         var sound = MakeSound(id, id == "QuotaMug" ? 1700f : 650f);
@@ -140,7 +144,7 @@ public sealed class Plugin : BaseUnityPlugin
         item.verticalOffset = collider.size.y / 2;
         FrameGrip.Poses.TryGetValue(id, out var frameGrip);
         item.positionOffset = frameGrip?.ItemPosition ?? id switch {
-            "QuotaMug" => new Vector3(.015f,.22f,-.02f),
+            "QuotaMug" => MugGrip.ItemPosition,
             "Ringhoffer240" => new Vector3(.003f,.054f,.022f),
             "Ringhoffer2172" => new Vector3(-.278f,.052f,.034f),
             "Mazacka" => new Vector3(-.02f,.054f,.023f),
@@ -149,9 +153,9 @@ public sealed class Plugin : BaseUnityPlugin
         // The game's hand anchor has a quarter-turn roll: compensate so each model stays upright.
         // The 2172 is cradled in a turned hand (HandGrip), nose up, so that its trailer hangs clear of the arm.
         // The single cars sit in the same grip, held by the middle.
-        item.rotationOffset = frameGrip?.ItemRotation ?? (IsTram(id) ? new Vector3(51.2f,-178.1f,-.4f) : new Vector3(0,180,90));
-        // Both Ringhoffers and the frames use new keys: values saved for their earlier grip do not fit the turned hand.
-        var pose = id is "Ringhoffer240" or "Ringhoffer2172" || IsFrame(id) ? id + "Grip" : id;
+        item.rotationOffset = frameGrip?.ItemRotation ?? (id == "QuotaMug" ? MugGrip.ItemRotation : new Vector3(51.2f,-178.1f,-.4f));
+        // Both Ringhoffers, the frames and the mug use new keys: values saved for their earlier grip do not fit the turned hand.
+        var pose = id is "QuotaMug" or "Ringhoffer240" or "Ringhoffer2172" || IsFrame(id) ? id + "Grip" : id;
         var position = Config.Bind("Holding", pose + "Position", item.positionOffset, "Position relative to the game's hand anchor, in metres.");
         var rotation = Config.Bind("Holding", pose + "Rotation", item.rotationOffset, "Rotation relative to the game's hand anchor, in degrees.");
         poses[id] = (position, rotation);
@@ -172,7 +176,8 @@ public sealed class Plugin : BaseUnityPlugin
             "Ringhoffer240" => prefab.AddComponent<Ringhoffer240Prop>(),
             "Ringhoffer2172" => prefab.AddComponent<TramSetProp>(),
             "Mazacka" => prefab.AddComponent<MazackaProp>(),
-            _ => IsFrame(id) ? prefab.AddComponent<FrameProp>() : prefab.AddComponent<PhysicsProp>()
+            "QuotaMug" => prefab.AddComponent<CoffeeMugProp>(),
+            _ => prefab.AddComponent<FrameProp>()
         };
         // Multi-part models name the main mesh after the item.
         var mainRenderer = renderers.FirstOrDefault(renderer => renderer.name == id) ?? renderers[0];
@@ -188,12 +193,14 @@ public sealed class Plugin : BaseUnityPlugin
         scan.headerText = title; scan.subText = "Value: $0"; scan.nodeType = 2;
         scan.maxRange = 13; scan.minRange = 1; scan.requiresLineOfSight = true;
         if (id == "QuotaMug" || IsFrame(id))
-            prefab.AddComponent<MaterialVariant>().Configure(prop, renderers[0], LoadMaterialVariants(id));
+            prefab.AddComponent<MaterialVariant>().Configure(prop, mainRenderer, LoadMaterialVariants(id));
+        if (prop is CoffeeMugProp mug) ConfigureMug(mug, item, visual, collider);
         if (prop is SeasonalTramProp)
         {
             // Keeps the look across saves. Items already released without it (mug, landscape frame, Ringhoffer 240) must
             // not start using it: the game stores the values in one list without IDs, so saves would shift.
-            if (prop is Ringhoffer240Prop) Ringhoffer240Looks.Track(item, Logger.LogError);
+            if (prop is Ringhoffer240Prop) tramLooks = new ShipItemStore("Ringhoffer240Looks", "the looks of Ringhoffer 240 trams", item,
+                tram => (int)((SeasonalTramProp)tram).CurrentLook, (int)SeasonalTramProp.Look.Normal, Logger.LogError);
             else item.saveItemVariable = true;
             var christmasIcon = assets.LoadAsset<Sprite>($"Assets/MoreScrapItems/Models/{id}{ChristmasSuffix}Icon.png");
             if (item.itemIcon == null || christmasIcon == null) throw new InvalidOperationException($"Missing {id} icons; update DLL and asset bundle together.");
@@ -226,6 +233,41 @@ public sealed class Plugin : BaseUnityPlugin
         Items.RegisterScrap(item, rarity, Levels.LevelTypes.All);
         registered.Add(item);
         Logger.LogInfo($"Registered {item.itemName}; value {item.minValue}-{item.maxValue}; rarity {rarity}.");
+    }
+
+    private void ConfigureMug(CoffeeMugProp mug, Item item, GameObject visual, BoxCollider collider)
+    {
+        var parts = visual.GetComponentsInChildren<Transform>(true);
+        Transform Part(string name) => parts.FirstOrDefault(part => part.name == name)
+            ?? throw new InvalidOperationException($"Missing mug part {name}; update DLL and asset bundle together.");
+        AudioClip Clip(string name)
+        {
+            var clip = assets!.LoadAsset<AudioClip>($"Assets/MoreScrapItems/Audio/{name}.wav");
+            return clip != null ? clip : throw new InvalidOperationException($"Missing sound {name}; update DLL and asset bundle together.");
+        }
+        var steamMaterial = assets!.LoadAsset<Material>("Assets/MoreScrapItems/Materials/MugSteam.mat");
+        if (steamMaterial == null) throw new InvalidOperationException("Missing steam material; update DLL and asset bundle together.");
+
+        // One click drinks; the mug never stays switched on.
+        item.automaticallySetUsingPower = false;
+        item.verticalOffset = collider.size.y / 2 - collider.center.y;      // see MugFloor
+        MugMotion.SetHold(item.positionOffset, item.rotationOffset);
+        var prefab = mug.gameObject;
+        var disc = prefab.AddComponent<CoffeeDisc>();
+        disc.Configure(Part("QuotaMugCoffee"), Part("CoffeeFull"), Part("CoffeeEmpty"), Part("MouthPoint"));
+        var steam = prefab.AddComponent<CoffeeSteam>();
+        steam.Configure(Part("SteamOrigin"), steamMaterial);
+        var mouth = new GameObject("DrinkingSound");
+        mouth.transform.SetParent(prefab.transform, false);
+        var voice = mouth.AddComponent<AudioSource>();
+        voice.playOnAwake = false; voice.spatialBlend = 1;
+        voice.volume = .5f; voice.minDistance = 1; voice.maxDistance = 12;
+        mug.Configure(AddGrip(prefab, item.name), disc, steam, voice,
+            new[] { Clip("MugSip1"), Clip("MugSip2") }, Clip("MugEmpty"));
+        // 0.1.0 released the mug without a saved value; a mug from such a save is full.
+        mugSips = new ShipItemStore("QuotaMugSips", "the coffee in Quota mugs", item,
+            saved => ((CoffeeMugProp)saved).SipsLeft, MugCoffee.FullSips, Logger.LogError);
+        CoffeeMugProp.FirstSips = () => mugSips.TryTake(out int sips) ? sips : MugCoffee.FullSips;
     }
 
     private static bool IsTram(string id) => id is "Ringhoffer240" or "Ringhoffer2172" or "Mazacka";
@@ -369,16 +411,26 @@ public sealed class Plugin : BaseUnityPlugin
             if (!valid) { Logger.LogError("Normal grab failed in holding test."); yield break; }
             for (int second = 0; second < 45; second++)
             {
+                if (prop == null || playerController == null || playerController.isPlayerDead ||
+                    playerController.currentlyHeldObjectServer != prop || prop.isPocketed) yield break;
                 Config.Reload();
                 var pose = poses[prop.itemProperties.name];
                 prop.itemProperties.positionOffset = pose.position.Value;
                 prop.itemProperties.rotationOffset = pose.rotation.Value;
                 ApplyGripSettings();
+                if (prop is CoffeeMugProp) MugMotion.SetHold(pose.position.Value, pose.rotation.Value);
                 yield return new WaitForSeconds(1);
                 if (second == 5) LogTramState(prop, "held", requestedLook);
             }
+            if (prop == null || playerController == null || playerController.isPlayerDead) yield break;
             if (prop is LitTramProp tram && playerController.currentlyHeldObjectServer == prop)
                 yield return TestTramInventory(playerController, tram, requestedLook);
+            if (prop is CoffeeMugProp mug)
+            {
+                if (!HoldingMug(playerController, mug) || mug.SipsLeft != MugCoffee.FullSips) yield break;
+                yield return TestMug(playerController, mug);
+                if (!HoldingMug(playerController, mug)) yield break;
+            }
             if (playerController.currentlyHeldObjectServer != prop) yield break;
             playerController.DiscardHeldObject();
             yield return new WaitForSeconds(.7f);
@@ -388,17 +440,19 @@ public sealed class Plugin : BaseUnityPlugin
             Logger.LogInfo($"DROP_TEST {TitleOf(prop)}: released={!prop.isHeld && prop.parentObject == null}");
             LogFrameState(prop, "placed");
             LogTramState(prop, "placed", requestedLook);
-            if (IsTram(prop.itemProperties.name))
+            if (prop is CoffeeMugProp || IsTram(prop.itemProperties.name))
             {
+                string label = prop is CoffeeMugProp ? "MUG_FLOOR" : "TRAM_FLOOR";
                 var bounds = prop.mainObjectRenderer.bounds;
-                // The game places the whole set at the drop point, between the two cars.
-                foreach (var renderer in prop.GetComponentsInChildren<MeshRenderer>())
-                    bounds.Encapsulate(renderer.bounds);
+                // Include both cars of a tram set, but exclude the mug's moving steam.
+                if (prop is not CoffeeMugProp)
+                    foreach (var renderer in prop.GetComponentsInChildren<MeshRenderer>())
+                        bounds.Encapsulate(renderer.bounds);
                 if (Physics.Raycast(bounds.center + Vector3.up * .5f, Vector3.down, out var floor, 2,
                     LayerMask.GetMask("Room", "Colliders"), QueryTriggerInteraction.Ignore))
-                    Logger.LogInfo($"TRAM_FLOOR gap={bounds.min.y - floor.point.y:F4}; bounds={bounds.size}");
+                    Logger.LogInfo($"{label} gap={bounds.min.y - floor.point.y:F4}; bounds={bounds.size}");
                 else
-                    Logger.LogWarning("TRAM_FLOOR no floor raycast hit.");
+                    Logger.LogWarning($"{label} no floor raycast hit.");
             }
             if (prop.GetComponent<FramePresentation>() != null)
             {
@@ -507,6 +561,52 @@ public sealed class Plugin : BaseUnityPlugin
         Scroll(slot, !forward);
         yield return new WaitForSeconds(2);
         LogTramState(tram, "reequipped", requestedLook);
+    }
+
+    private static bool HoldingMug(GameNetcodeStuff.PlayerControllerB player, CoffeeMugProp mug) =>
+        player != null && !player.isPlayerDead && mug != null && mug.isHeld && !mug.isPocketed &&
+        player.currentlyHeldObjectServer == mug && mug.parentObject == player.localItemHolder;
+
+    // Empties a full mug and then tries once more.
+    private IEnumerator TestMug(GameNetcodeStuff.PlayerControllerB player, CoffeeMugProp mug)
+    {
+        var view = player.gameplayCamera;
+        Logger.LogInfo($"MUG_CAMERA near={view.nearClipPlane:F3}; fov={view.fieldOfView:F1}");
+        if (view.nearClipPlane > .08f) Logger.LogWarning("The camera's near plane may cut the mug at the mouth.");
+        // Independent expectations for the test spawn (midpoint of 50–110), including the empty try.
+        int[] prices = { 80, 70, 60, 51, 41, 32, 32 };
+        LogMugState(player, mug, "held", MugCoffee.FullSips, prices[0]);
+        for (int sip = 1; sip <= MugCoffee.FullSips + 1; sip++)
+        {
+            if (!HoldingMug(player, mug)) yield break;
+            int before = MugCoffee.FullSips + 1 - sip;
+            bool empty = before == 0;
+            int price = prices[sip];
+            int expectedTotal = RoundManager.Instance.scrapCollectedInLevel;
+            if (mug.isInShipRoom && !mug.scrapPersistedThroughRounds) expectedTotal -= mug.scrapValue - price;
+            mug.UseItemOnClient();
+            int total = RoundManager.Instance.scrapCollectedInLevel;
+            if (total != expectedTotal) Logger.LogError($"MUG_TOTAL {sip}: got {total}, expected {expectedTotal}.");
+            bool started = mug.Drinking && player.activatingItem;
+            yield return new WaitForSeconds(empty ? MugMotion.EmptyMoment : MugMotion.SipMoment);
+            if (!HoldingMug(player, mug)) yield break;
+            float lean = HeadLean.Applied;
+            started &= mug.GestureShown && lean > 1;
+            Logger.LogInfo($"MUG_GESTURE {sip}: empty={empty}; valid={started}; lean={lean:F1}");
+            if (!started) Logger.LogError("The drinking gesture did not start.");
+            yield return new WaitForSeconds((empty ? MugMotion.EmptyDuration : MugMotion.SipDuration) + .5f);
+            if (!HoldingMug(player, mug)) yield break;
+            LogMugState(player, mug, "use " + sip, Mathf.Max(0, before - 1), price);
+        }
+    }
+
+    private void LogMugState(GameNetcodeStuff.PlayerControllerB player, CoffeeMugProp mug, string step, int sips, int price)
+    {
+        bool released = !player.activatingItem && !mug.Drinking, level = !HeadLean.Active;
+        bool valid = mug.SipsLeft == sips && mug.scrapValue == price && mug.CoffeeVisible == sips > 0
+            && mug.SteamVisible == sips > 0 && released && level && mug.GripActive && !mug.GestureShown;
+        Logger.LogInfo($"MUG_STATE {step}: valid={valid}; sips={mug.SipsLeft}; price={mug.scrapValue}; expectedPrice={price}; coffee={mug.CoffeeVisible}; steam={mug.SteamVisible}; released={released}; cameraLevel={level}; grip={mug.GripActive}");
+        if (!valid) Logger.LogError("Mug state did not match the sips taken.");
     }
 
     // Checks what is on screen, not just the stored choice.

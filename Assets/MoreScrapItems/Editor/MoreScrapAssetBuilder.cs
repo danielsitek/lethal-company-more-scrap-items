@@ -4,6 +4,7 @@ using System.Linq;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
 [InitializeOnLoad]
@@ -13,6 +14,11 @@ public static class MoreScrapAssetBuilder
     const float Ringhoffer240Length = .540f;
     const float Ringhoffer2172Length = 1.094f;
     const float MazackaLength = .6242f;
+    const float MugHeight = .220f, MugWidth = .255f;
+    const string SteamTexture = Root + "/Textures/MugSteam.png", SteamMaterial = Root + "/Materials/MugSteam.mat";
+
+    // The plugin moves the coffee between these and drinks from the last one.
+    static readonly string[] MugAnchors = { "CoffeeFull", "CoffeeEmpty", "SteamOrigin", "MouthPoint" };
 
     // Trams whose FBX carries Light* anchors and whose atlas has an emissive counterpart, with their real length.
     static readonly Dictionary<string, float> LitTramLength = new Dictionary<string, float> {
@@ -42,7 +48,8 @@ public static class MoreScrapAssetBuilder
             Directory.CreateDirectory(Root + "/Materials");
             Directory.CreateDirectory(Root + "/Prefabs");
             AssetDatabase.Refresh();
-            MakeModel("QuotaMug", 1.6f);
+            MakeModel("QuotaMug", 1f);
+            MakeSteamMaterial();
             foreach (var frame in FrameVariantCount.Keys)
             {
                 MakeModel(frame, 1.4f);
@@ -64,13 +71,14 @@ public static class MoreScrapAssetBuilder
                 Root + "/Models/Ringhoffer240ChristmasIcon.png", Root + "/Materials/Ringhoffer240ChristmasAtlas.mat",
                 Root + "/Models/Ringhoffer2172ChristmasIcon.png", Root + "/Materials/Ringhoffer2172ChristmasAtlas.mat",
                 Root + "/Models/MazackaIcon.png", Root + "/Models/MazackaChristmasIcon.png", Root + "/Audio/Ringhoffer240Bell.wav",
-                Root + "/Audio/Ringhoffer240Gong.wav"
+                Root + "/Audio/Ringhoffer240Gong.wav",
+                Root + "/Audio/MugSip1.wav", Root + "/Audio/MugSip2.wav", Root + "/Audio/MugEmpty.wav"
             }.Concat(FrameVariantCount.Keys.SelectMany(frame => new[] {
                 Root + "/Prefabs/" + frame + ".prefab", Root + "/Prefabs/" + frame + "Placed.prefab",
                 Root + "/Models/" + frame + "Icon.png"
             })).ToArray();
-            var paths = itemAssets.Concat(variants).ToArray();
-            var report = new List<string>();
+            var paths = itemAssets.Concat(variants).Concat(new[] { SteamMaterial }).ToArray();
+            var report = new List<string> { ValidateSteam() };
             // Unity can silently omit a failed audio import even when StrictMode returns a bundle.
             foreach (var path in itemAssets.Where(asset => asset.EndsWith(".wav")))
             {
@@ -85,9 +93,10 @@ public static class MoreScrapAssetBuilder
                 var meshes = prefab.GetComponentsInChildren<MeshFilter>();
                 var renderers = prefab.GetComponentsInChildren<MeshRenderer>();
                 var triangles = meshes.Sum(m => m.sharedMesh.triangles.Length / 3);
-                // The plugin swings the trailer of the 2172 on the coupler and hides the decoration of the 240.
+                // The plugin swings the trailer of the 2172 on the coupler, hides the decoration of the 240 and lowers the coffee.
                 var parts = prefab.name == "Ringhoffer2172" ? new[] { prefab.name, prefab.name + "Trailer" }
-                    : prefab.name == "Ringhoffer240" ? new[] { prefab.name, prefab.name + "Decoration" } : null;
+                    : prefab.name == "Ringhoffer240" ? new[] { prefab.name, prefab.name + "Decoration" }
+                    : prefab.name == "QuotaMug" ? new[] { prefab.name, prefab.name + "Coffee" } : null;
                 if (triangles == 0 || renderers.Length != (parts?.Length ?? 1) ||
                     renderers.Any(r => r.sharedMaterials.Length != 1 || r.sharedMaterial != renderers[0].sharedMaterial))
                     throw new Exception(prefab.name + ": expected nonempty meshes with one shared material and one renderer per part.");
@@ -105,6 +114,7 @@ public static class MoreScrapAssetBuilder
                 var texture = renderers[0].sharedMaterial.GetTexture("_BaseColorMap") as Texture2D;
                 ValidateAtlas(prefab.name, texture);
                 var bounds = CombinedBounds(renderers);
+                if (prefab.name == "QuotaMug") ValidateMug(prefab, bounds);
                 if (LitTramLength.TryGetValue(prefab.name, out var length))
                 {
                     if (Mathf.Abs(bounds.size.x - length) > .005f)
@@ -162,6 +172,98 @@ public static class MoreScrapAssetBuilder
             throw new Exception($"Mazacka variants must share collider bounds within 2 mm. Normal: {normal}, Christmas: {christmas}.");
     }
 
+    static void ValidateMug(GameObject prefab, Bounds bounds)
+    {
+        const float tolerance = .005f;
+        if (Mathf.Abs(bounds.size.y - MugHeight) > tolerance ||
+            Mathf.Abs(Mathf.Max(bounds.size.x, bounds.size.z) - MugWidth) > tolerance)
+            throw new Exception($"QuotaMug must be {MugHeight} m high and {MugWidth} m wide in Unity; got {bounds.size:F4}. Check the units of the FBX.");
+        var parts = prefab.GetComponentsInChildren<Transform>(true);
+        var missing = MugAnchors.Where(name => parts.Count(part => part.name == name) != 1).ToArray();
+        if (missing.Length > 0) throw new Exception("QuotaMug: expected exactly one of each anchor: " + string.Join(", ", missing) + ".");
+        Vector3 Anchor(string name) => parts.Single(part => part.name == name).position;
+        // The drinking pose targets this point on the rim (MugMotion.Lip). CoffeeDisc
+        // also needs its horizontal direction from the centre of the coffee surface.
+        if (Vector3.Distance(Anchor("CoffeeFull"), new Vector3(0, .080f, 0)) > tolerance)
+            throw new Exception("QuotaMug: CoffeeFull must be centred 80 mm above the mug origin.");
+        if (Vector3.Distance(Anchor("MouthPoint"), new Vector3(0, .108f, .090f)) > tolerance)
+            throw new Exception("QuotaMug: MouthPoint must match the drinking position on the rim in MugMotion.");
+        var depth = Anchor("CoffeeFull") - Anchor("CoffeeEmpty");
+        if (Mathf.Abs(depth.y - .160f) > tolerance || new Vector2(depth.x, depth.z).magnitude > tolerance)
+            throw new Exception($"QuotaMug: CoffeeFull must be .160 m straight above CoffeeEmpty; got {depth:F4}.");
+        if (Vector3.Distance(parts.Single(part => part.name == "QuotaMugCoffee").position, Anchor("CoffeeFull")) > tolerance)
+            throw new Exception("QuotaMug: the coffee must be modelled at CoffeeFull, with its origin in the centre.");
+        bounds.Expand(.02f);
+        var outside = MugAnchors.Where(name => !bounds.Contains(Anchor(name))).ToArray();
+        if (outside.Length > 0) throw new Exception("QuotaMug: anchors outside the mug: " + string.Join(", ", outside) + ".");
+    }
+
+    // Four wisps in one texture, drawn by quads that the plugin makes. The plugin fades them through _BaseColor.
+    static void MakeSteamMaterial()
+    {
+        var importer = (TextureImporter)AssetImporter.GetAtPath(SteamTexture);
+        if (importer == null) throw new Exception("Missing steam texture: " + SteamTexture);
+        importer.textureType = TextureImporterType.Default;
+        importer.sRGBTexture = true;
+        importer.alphaSource = TextureImporterAlphaSource.FromInput;
+        importer.alphaIsTransparency = true;
+        importer.mipmapEnabled = true;
+        importer.isReadable = false;
+        importer.maxTextureSize = 512;
+        importer.wrapMode = TextureWrapMode.Clamp;
+        importer.filterMode = FilterMode.Bilinear;
+        importer.textureCompression = TextureImporterCompression.CompressedHQ;
+        var standalone = importer.GetPlatformTextureSettings("Standalone");
+        standalone.overridden = true;
+        standalone.maxTextureSize = 512;
+        standalone.format = TextureImporterFormat.BC7;
+        importer.SetPlatformTextureSettings(standalone);
+        importer.SaveAndReimport();
+
+        var material = CreateMaterial("MugSteam", "MugSteam", AssetDatabase.LoadAssetAtPath<Texture2D>(SteamTexture));
+        material.SetFloat("_Metallic", 0);
+        material.SetFloat("_Smoothness", .05f);
+        material.SetFloat("_SurfaceType", 1);
+        material.SetFloat("_BlendMode", 0);                 // alpha
+        // Otherwise the highlight would show the whole quad, also where the wisp is transparent.
+        material.SetFloat("_EnableBlendModePreserveSpecularLighting", 0);
+        material.SetFloat("_SpecularOcclusionMode", 0);
+        material.SetFloat("_AlphaCutoffEnable", 0);
+        material.SetFloat("_TransparentZWrite", 0);
+        material.SetFloat("_ZWrite", 0);
+        material.SetFloat("_TransparentDepthPrepassEnable", 0);
+        material.SetFloat("_TransparentDepthPostpassEnable", 0);
+        material.SetFloat("_TransparentBackfaceEnable", 0);
+        material.SetFloat("_ReceivesSSRTransparent", 0);
+        material.SetFloat("_DoubleSidedEnable", 1);
+        material.SetFloat("_DoubleSidedNormalMode", 2);     // keep the upward normals on both sides
+        material.SetFloat("_CullMode", 0);
+        material.SetFloat("_CullModeForward", 0);
+        // Steam should disappear with the mug when the ship lights go out.
+        material.SetFloat("_UseEmissiveIntensity", 0);
+        material.SetColor("_EmissiveColor", Color.black);
+        material.renderQueue = 3000;
+        UnityEditor.Rendering.HighDefinition.HDShaderUtils.ResetMaterialKeywords(material);
+        material.SetShaderPassEnabled("ShadowCaster", false);
+        EditorUtility.SetDirty(material);
+    }
+
+    static string ValidateSteam()
+    {
+        var material = AssetDatabase.LoadAssetAtPath<Material>(SteamMaterial);
+        var texture = material == null ? null : material.GetTexture("_BaseColorMap") as Texture2D;
+        if (texture == null || texture.width != 512 || texture.height != 512 || texture.mipmapCount <= 1)
+            throw new Exception("MugSteam: expected a 512x512 texture with mipmaps.");
+        if (!GraphicsFormatUtility.HasAlphaChannel(texture.graphicsFormat))
+            throw new Exception("MugSteam: the texture lost its alpha channel.");
+        if (material.GetColor("_EmissiveColor").maxColorComponent > 0)
+            throw new Exception("MugSteam: steam must not glow in the dark.");
+        if (!material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT") || !material.IsKeywordEnabled("_DOUBLESIDED_ON") ||
+            material.GetFloat("_ZWrite") != 0 || material.renderQueue < 2501)
+            throw new Exception("MugSteam: expected a transparent, double-sided material without depth write.");
+        return $"{material.name} texture={texture.width}x{texture.height} format={texture.format} mipmaps={texture.mipmapCount} queue={material.renderQueue}";
+    }
+
     // expectedLength > 0 derives the import scale from the model's real length instead of a fixed factor.
     static void MakeModel(string id, float scale, string textureId = null, float expectedLength = 0)
     {
@@ -174,6 +276,8 @@ public static class MoreScrapAssetBuilder
         modelImporter.importBlendShapes = false;
         modelImporter.globalScale = 1f;
         modelImporter.isReadable = false;
+        // Keep the mug's empty anchors whatever the importer decides about its hierarchy.
+        if (id == "QuotaMug") modelImporter.preserveHierarchy = true;
         modelImporter.SaveAndReimport();
         if (expectedLength > 0)
         {
@@ -199,6 +303,7 @@ public static class MoreScrapAssetBuilder
             var visual = (GameObject)PrefabUtility.InstantiatePrefab(model);
             // The main mesh keeps the item ID, so the FBX root around it needs another name.
             if (LitTramLength.ContainsKey(id)) visual.name = "TramSet";
+            if (id == "QuotaMug") visual.name = "MugSet";
             visual.transform.SetParent(root.transform, false);
             visual.transform.localScale = Vector3.one * scale;
             var renderers = visual.GetComponentsInChildren<MeshRenderer>();
@@ -229,7 +334,7 @@ public static class MoreScrapAssetBuilder
     // Takes the name of an item or of any asset that starts with it, such as MoonFramePlaced.
     static bool IsFrame(string name) => FrameVariantCount.Keys.Any(frame => name.StartsWith(frame, StringComparison.Ordinal));
 
-    static int AtlasSize(string name) => IsFrame(name) ? 1024 : 512;
+    static int AtlasSize(string name) => IsFrame(name) || name.StartsWith("QuotaMug", StringComparison.Ordinal) ? 1024 : 512;
 
     static void ValidateAtlas(string name, Texture2D texture)
     {

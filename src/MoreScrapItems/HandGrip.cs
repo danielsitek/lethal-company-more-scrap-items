@@ -31,9 +31,29 @@ public sealed class HandGrip : MonoBehaviour
     private Transform? upperArm;
     private Vector3 armRest, armWritten;
 
+    // A gesture on top of the grip. In third person it also moves these bones: upper arm, lower arm, head.
+    private MugPose gesture;
+    private float gestureWeight;
+    private readonly Transform?[] reaching = new Transform?[3];
+    private readonly Quaternion[] reachRest = new Quaternion[3];
+    private readonly Quaternion[] reachWritten = new Quaternion[3];
+
     public bool Active => posed[1];
 
-    public void Configure(string id) => itemId = id;
+    public bool GestureActive => gestureWeight > 0 || reaching[0] != null;
+
+    public void Configure(string id)
+    {
+        GripProfile.For(id);        // an unknown item fails here, not in every frame
+        itemId = id;
+    }
+
+    // Weight 0 ends the gesture.
+    public void SetGesture(in MugPose pose, float weight)
+    {
+        gesture = pose;
+        gestureWeight = weight;
+    }
 
     public void Refresh(GrabbableObject item)
     {
@@ -65,15 +85,56 @@ public sealed class HandGrip : MonoBehaviour
             var arm = bones[0]!.parent.parent;
             if (upperArm == null || !arm.localPosition.Equals(armWritten)) armRest = arm.localPosition;
             upperArm = arm;
-            var offset = player.gameplayCamera.transform.TransformDirection(profile.ArmOffset);
+            var armOffset = profile.ArmOffset;
+            if (gestureWeight > 0) armOffset += gesture.ArmOffset * gestureWeight;
+            var offset = player.gameplayCamera.transform.TransformDirection(armOffset);
             arm.localPosition = armRest + arm.parent.InverseTransformVector(offset) * handWeight;
             armWritten = arm.localPosition;
         }
         // The two rigs roll the wrist differently, so an item can ask for its own rotation in third person.
         var handRotation = anchor == player.localItemHolder
             ? profile.HandRotation : profile.ThirdPersonHandRotation ?? profile.HandRotation;
-        Apply(0, Quaternion.Euler(handRotation), true, handWeight);
+        var wrist = Quaternion.Euler(handRotation);
+        bool firstPerson = anchor == player.localItemHolder;
+        if (firstPerson && gestureWeight > 0) wrist *= Quaternion.Slerp(Quaternion.identity, gesture.Wrist, gestureWeight);
+        ReleaseReach();
+        Apply(0, wrist, true, handWeight);
+        if (!firstPerson && gestureWeight > 0) Reach(player, handWeight * gestureWeight);
         for (int i = 0; i < BoneNames.Length; i++) Apply(i + 1, FingerRotation(profile, i), false, handWeight);
+    }
+
+    // Other players see the whole body, so the arm has to bring the hand to the face.
+    private void Reach(PlayerControllerB player, float weight)
+    {
+        var hand = bones[0];
+        if (hand == null) return;
+        var lower = hand.parent;
+        var upper = lower.parent;
+        var head = upper.parent.parent.Find("spine.004");
+        if (head == null) return;
+        reaching[0] = upper;
+        reaching[1] = lower;
+        reaching[2] = head;
+        for (int i = 0; i < reaching.Length; i++) reachRest[i] = reaching[i]!.localRotation;
+
+        var body = player.transform;
+        float reach = gesture.Reach * weight;
+        ArmReach.Solve(upper, lower, hand, head.position + body.rotation * gesture.ThirdPersonHand,
+            body.rotation * MugMotion.ElbowHint, reach);
+        hand.rotation = Quaternion.Slerp(hand.rotation, body.rotation * gesture.ThirdPersonWrist, reach);
+        written[0] = hand.localRotation;
+        head.rotation = Quaternion.AngleAxis(-gesture.HeadBack * weight, body.right) * head.rotation;
+        for (int i = 0; i < reaching.Length; i++) reachWritten[i] = reaching[i]!.localRotation;
+    }
+
+    private void ReleaseReach()
+    {
+        for (int i = 0; i < reaching.Length; i++)
+        {
+            var bone = reaching[i];
+            if (bone != null && bone.localRotation.Equals(reachWritten[i])) bone.localRotation = reachRest[i];
+            reaching[i] = null;
+        }
     }
 
     private static Quaternion FingerRotation(GripProfile grip, int index)
@@ -110,6 +171,8 @@ public sealed class HandGrip : MonoBehaviour
 
     internal void Release()
     {
+        gestureWeight = 0;
+        ReleaseReach();
         for (int i = 0; i < bones.Length; i++)
         {
             var bone = bones[i];

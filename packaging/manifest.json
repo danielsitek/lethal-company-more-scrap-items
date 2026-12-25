@@ -2,7 +2,7 @@
   "name": "MoreScrapItems",
   "version_number": "0.1.0",
   "website_url": "https://github.com/danielsitek/lethal-company-more-scrap-items",
-  "description": "A QUOTA mug, three framed Sirius pictures and three Prague trams with working lights and seasonal Christmas decorations.",
+  "description": "A tin mug of coffee you can drink, three framed Sirius pictures and three Prague trams with working lights and seasonal Christmas decorations.",
   "dependencies": [
     "BepInEx-BepInExPack-5.4.2305",
     "Evaisa-LethalLib-1.2.0"
