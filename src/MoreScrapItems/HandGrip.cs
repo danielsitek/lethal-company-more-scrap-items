@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Dan.MoreScrapItems;
 
-// Cradles a tram (Ringhoffer 2172, Mazacka) from below: fingers behind it, thumb on the near side. The game has no such
+// Cradles a tram from below: fingers behind it, thumb on the near side. The game has no such
 // grab animation, so this turns the wrist and fingers after the normal one-handed pose is evaluated.
 // Works on both player rigs: the hand is the parent of the anchor that carries the item.
 public sealed class HandGrip : MonoBehaviour
@@ -62,7 +62,7 @@ public sealed class HandGrip : MonoBehaviour
         bool busy = player.inSpecialInteractAnimation || player.isClimbingLadder;
         handWeight = Mathf.MoveTowards(handWeight, busy ? 0 : 1, Time.deltaTime / BlendTime);
         // Only the first-person arms sit this close to the camera. Move the entire
-        // right arm with the grip to keep the coupler visible below the motor car; both trams share the pose.
+        // right arm with the grip to keep the coupler visible below the motor car; all trams share the pose.
         if (anchor == player.localItemHolder && bones[0] != null)
         {
             var arm = bones[0]!.parent.parent;

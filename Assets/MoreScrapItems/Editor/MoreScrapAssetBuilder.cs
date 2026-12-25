@@ -10,12 +10,14 @@ using UnityEngine.Rendering.HighDefinition;
 public static class MoreScrapAssetBuilder
 {
     const string Root = "Assets/MoreScrapItems";
+    const float Ringhoffer240Length = .540f;
     const float Ringhoffer2172Length = 1.094f;
     const float MazackaLength = .6242f;
 
     // Trams whose FBX carries Light* anchors and whose atlas has an emissive counterpart, with their real length.
     static readonly Dictionary<string, float> LitTramLength = new Dictionary<string, float> {
-        { "Ringhoffer2172", Ringhoffer2172Length }, { "Mazacka", MazackaLength }, { "MazackaChristmas", MazackaLength }
+        { "Ringhoffer240", Ringhoffer240Length }, { "Ringhoffer2172", Ringhoffer2172Length },
+        { "Mazacka", MazackaLength }, { "MazackaChristmas", MazackaLength }
     };
 
     static MoreScrapAssetBuilder()
@@ -38,9 +40,9 @@ public static class MoreScrapAssetBuilder
             MakeModel("QuotaMug", 1.6f);
             MakeModel("MoonFrame", 1.4f);
             MakeModel("MoonFramePlaced", 1.4f, "MoonFrame");
-            MakeModel("Ringhoffer240", 1.0f);
             foreach (var tram in LitTramLength) MakeModel(tram.Key, 1.0f, null, tram.Value);
             ValidateMazackaColliders();
+            MakeChristmasMaterial("Ringhoffer240");
             MakeChristmasMaterial("Ringhoffer2172");
             var mugVariants = MakeMaterialVariants("QuotaMug");
             AssetDatabase.SaveAssets();
@@ -51,27 +53,39 @@ public static class MoreScrapAssetBuilder
                 Root + "/Prefabs/Mazacka.prefab", Root + "/Prefabs/MazackaChristmas.prefab",
                 Root + "/Models/QuotaMugIcon.png", Root + "/Models/MoonFrameIcon.png",
                 Root + "/Models/Ringhoffer240Icon.png", Root + "/Models/Ringhoffer2172Icon.png",
+                Root + "/Models/Ringhoffer240ChristmasIcon.png", Root + "/Materials/Ringhoffer240ChristmasAtlas.mat",
                 Root + "/Models/Ringhoffer2172ChristmasIcon.png", Root + "/Materials/Ringhoffer2172ChristmasAtlas.mat",
-                Root + "/Models/MazackaIcon.png", Root + "/Models/MazackaChristmasIcon.png", Root + "/Audio/Ringhoffer240Bell.wav"
+                Root + "/Models/MazackaIcon.png", Root + "/Models/MazackaChristmasIcon.png", Root + "/Audio/Ringhoffer240Bell.wav",
+                Root + "/Audio/Ringhoffer240Gong.wav"
             };
             var paths = itemAssets.Concat(mugVariants).ToArray();
             var report = new List<string>();
+            // Unity can silently omit a failed audio import even when StrictMode returns a bundle.
+            foreach (var path in itemAssets.Where(asset => asset.EndsWith(".wav")))
+            {
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                if (clip == null || clip.samples <= 0)
+                    throw new Exception($"Missing or empty audio clip: {path}. Check the audio import log.");
+                report.Add($"{clip.name} samples={clip.samples} frequency={clip.frequency} channels={clip.channels}");
+            }
             foreach (var path in itemAssets.Where(asset => asset.EndsWith(".prefab")))
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 var meshes = prefab.GetComponentsInChildren<MeshFilter>();
                 var renderers = prefab.GetComponentsInChildren<MeshRenderer>();
                 var triangles = meshes.Sum(m => m.sharedMesh.triangles.Length / 3);
-                // The 2172 trailer is a separate mesh so that the plugin can swing it on the coupler.
-                var parts = prefab.name == "Ringhoffer2172" ? new[] { prefab.name, prefab.name + "Trailer" } : null;
+                // The plugin swings the trailer of the 2172 on the coupler and hides the decoration of the 240.
+                var parts = prefab.name == "Ringhoffer2172" ? new[] { prefab.name, prefab.name + "Trailer" }
+                    : prefab.name == "Ringhoffer240" ? new[] { prefab.name, prefab.name + "Decoration" } : null;
                 if (triangles == 0 || renderers.Length != (parts?.Length ?? 1) ||
                     renderers.Any(r => r.sharedMaterials.Length != 1 || r.sharedMaterial != renderers[0].sharedMaterial))
                     throw new Exception(prefab.name + ": expected nonempty meshes with one shared material and one renderer per part.");
-                if (parts != null)
+                if (parts != null && parts.Except(renderers.Select(r => r.name)).Any())
+                    throw new Exception(prefab.name + ": expected the parts " + string.Join(", ", parts) + ".");
+                if (prefab.name == "Ringhoffer2172")
                 {
                     var pivot = prefab.GetComponentsInChildren<Transform>(true).SingleOrDefault(t => t.name == "TrailerPivot");
-                    if (parts.Except(renderers.Select(r => r.name)).Any() || pivot == null)
-                        throw new Exception(prefab.name + ": expected the motor car, its trailer and the TrailerPivot anchor.");
+                    if (pivot == null) throw new Exception(prefab.name + ": expected the TrailerPivot anchor.");
                     if (renderers.Any(r => r.bounds.SqrDistance(pivot.position) > .02f * .02f))
                         throw new Exception(prefab.name + ": TrailerPivot must be within 2 cm of both cars.");
                 }
@@ -81,9 +95,6 @@ public static class MoreScrapAssetBuilder
                 if (texture == null || texture.width != 512 || texture.height != 512 || texture.mipmapCount <= 1)
                     throw new Exception(prefab.name + ": expected a 512x512 atlas with mipmaps.");
                 var bounds = CombinedBounds(renderers);
-                if (prefab.name == "Ringhoffer240" &&
-                    (bounds.size.x < .535f || bounds.size.x > .545f))
-                    throw new Exception($"Ringhoffer240 must be 0.540 m long in Unity; got {bounds.size.x:F4} m.");
                 if (LitTramLength.TryGetValue(prefab.name, out var length))
                 {
                     if (Mathf.Abs(bounds.size.x - length) > .005f)
@@ -152,7 +163,7 @@ public static class MoreScrapAssetBuilder
         modelImporter.importCameras = false;
         modelImporter.importLights = false;
         modelImporter.importBlendShapes = false;
-        modelImporter.globalScale = id == "Ringhoffer240" ? 100f : 1f;
+        modelImporter.globalScale = 1f;
         modelImporter.isReadable = false;
         modelImporter.SaveAndReimport();
         if (expectedLength > 0)
@@ -291,6 +302,12 @@ public static class MoreScrapAssetBuilder
             var christmas = root.name == "MazackaChristmas";
             AddLight(root, "CargoLight", LightType.Point, Anchor("LightCargo"), bounds,
                 christmas ? new Color(1f, .68f, .28f) : new Color(1f, .86f, .66f), christmas ? 16f : 6f, christmas ? 2.4f : 1.4f);
+            return;
+        }
+        if (root.name == "Ringhoffer240")
+        {
+            AddLight(root, "SaloonLight", LightType.Point, Anchor("LightSaloon"), bounds, new Color(1f, .76f, .46f), 10f, 1.8f);
+            AddLight(root, "PlatformLight", LightType.Point, Anchor("LightPlatform"), bounds, new Color(1f, .80f, .52f), 5f, 1.2f);
             return;
         }
         AddLight(root, "MotorSaloonLight", LightType.Point, Anchor("LightMotorSaloon"), bounds, new Color(1f, .76f, .46f), 8f, 1.6f);

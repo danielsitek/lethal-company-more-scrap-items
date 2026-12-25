@@ -27,8 +27,8 @@ V `src/MoreScrapItems/Plugin.cs` přidej v `Awake` četnost a volání `Register
 
 ## 4. Sestav a ověř
 
-1. V Unity spusť **Tools → More Scrap Items → Build models and scrap bundle** a zkontroluj `Builds/MoreScrapItems/asset-validation.txt`.
-2. Spusť `./scripts/Build-Package.ps1` a ZIP importuj do testovacího profilu r2modman.
+1. Zavři projekt v Unity a spusť [`./scripts/Build-Mod.ps1`](../README.md#build-the-mod). V `Builds/MoreScrapItems/asset-validation.txt` zkontroluj rozměry a počet trojúhelníků nového předmětu.
+2. Ověřený ZIP z adresáře `Builds/` importuj do testovacího profilu r2modman.
 3. Ve hře ověř texturu, ikonu, skenování, zvednutí, natočení v ruce a polohu na zemi. Pro místní test můžeš zapnout `[Development] SpawnInShipForTesting`; potom jej vypni.
 
 Podrobnosti jsou v [postupu pro assety](asset-workflow.md). V multiplayeru musí mít všichni stejnou verzi DLL i AssetBundle.

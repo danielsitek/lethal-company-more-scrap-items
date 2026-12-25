@@ -1,5 +1,42 @@
 # Ověření
 
+## Ringhoffer 240: nový model, vánoční podoba a světla — 2026-12-25
+
+Ověřeno na macOS, bez Unity a bez hry:
+
+- Blender 5.3.1: `Create-Ringhoffer240.py` vytvořil vůz (2 888 trojúhelníků), výzdobu (1 112), atlasy 512 × 512 a ikony obou podob. Rozměry jsou 0,540 × 0,1276 × 0,2419 m. Běžná podoba byla porovnána s fotkami skutečného vozu; výkres s rozměry se nenašel. Vánoční podoba nemá doloženou předlohu.
+- `Export-Edited-Model.py --all --validate-only` prošel u všech sedmi modelů. Zpětný import FBX potvrdil oba meshe, počty trojúhelníků, rozměry a čtyři kotvy světel. Render bez odvrácených ploch (jako ve hře) potvrdil, že podlaha, podběhy a ochranný rám nemají díry.
+- Úchop byl vykreslen v Blenderu na stejném rigu a ve stejné póze ruky jako u 2172 ([náhled](images/ringhoffer240-grip.jpg)). Měřítko ruky v první osobě a poloha kamery jsou odhad.
+- Plugin se přeložil bez chyb a varování, ale proti ručně psané náhradě MMHOOK. Unity builder prošel jen typovou kontrolou.
+- Ukládání podoby prošlo testem s náhradními třídami hry: uložení a načtení pěti vozů, starší uložená hra bez podoby, neplatný záznam a výjimka při načítání.
+
+### Windows a Lethal Company v81
+
+- Blender 5.2.1 ověřil všech sedm modelů pomocí `--all --validate-only`. Zdroje z novější verze zůstaly beze změny.
+- Unity 2022.3.9f1 při prvním sestavení nedokázalo načíst `libvorbis64.dll`. Ohlásilo dokončení, ale gong v balíčku chyběl. Po přepnutí gongu na PCM a přidání kontroly obou zvuků prošlo nové sestavení. Kvůli chybě 4551 při načítání lokální knihovny Burst JIT běželo s volbou `--burst-disable-compilation`. Oba zvuky jsou v manifestu AssetBundle. Gong má 83 790 vzorků při 44 100 Hz, původní zvonek 55 125.
+- Unity vytvořilo vánoční materiál a soubory `.meta` a aktualizovalo prefab, měřítko FBX a běžný materiál. `asset-validation.txt` potvrzuje 4 000 trojúhelníků včetně výzdoby, dva renderery a rozměry 0,5400 × 0,2419 × 0,1276 m. Oba barevné atlasy mají 512 × 512 pixelů, formát BC7 a 10 mip úrovní.
+- Plugin Release se přeložil proti místním knihovnám hry a profilu `MoreScrapItems-Dev` bez chyb a varování. ZIP 0.1.0 prošel kontrolou `Validate-Release.py`. Testy použily jeho DLL a AssetBundle v kopiích vývojového profilu se samostatnými testovacími pozicemi. `release-inputs/` zůstaly beze změny.
+- Všech osm objektů prošlo kontrolou `TEST_SCAN_NODE`. Obě podoby vozu 240 měly správné názvy a rozdílné ikony v inventáři. V pohledu hráče podepírá ruka vůz uprostřed zespodu. Při zhasnutí v lodi je vidět světlo v oknech a u vánočního vozu i svítící výzdoba. Úchop a jas zůstaly na původních hodnotách.
+- [Test úchopu](spawn-testing.md) vozu 240 potvrdil `valid=True` ve všech osmi stavech. Běžný vůz měl jeden viditelný díl, vánoční dva. V kapse se díly skryly, všechna tři světla zhasla a ruka povolila. Po odložení byla mezera nad podlahou v obou případech 0,0000 m a hra hlásila `Ringhoffer240Gong` s `playing=True`. Ve zdrojovém WAV jsou slyšet dva údery s dozvukem. Hlasitost ve výsledném mixu hry se neposuzovala.
+- Druhá místní instance v LAN se připojila během držení běžného vozu 240. I s opačným nastavením šancí (hostitel 100 %, klient 0 %) souhlasila síťová ID, podoby, materiály, názvy a ceny všech šesti tramvají. Úchop byl aktivní hned po připojení. Klient viděl i změny úchopu a světel při přepínání slotů.
+- Před uložením dostala běžná 240 hodnotu 121 a vánoční 213. Obě ležely na stejném místě. Po restartu s vypnutým vývojovým spawnem a všemi šancemi na 0 % zůstala každému vozu správná podoba i cena. V lodi se obnovilo všech osm předmětů včetně obou podob soupravy 2172 a Mazačky.
+- Pro zkoušku přechodu z tagu `v0.1.0` bylo nutné v testovací instanci před uložením odstranit z předmětů příznak `HideAndDontSave`. Bez této úpravy je hra při ukládání nenašla. Soubor vytvořila hra s původní DLL a AssetBundle. Po načtení kopie se šancí 100 % zůstala 240 běžná za 165, hrnek za 80, rámeček za 135 a brokovnice za 129 s jedním nábojem.
+- Samostatné testy soupravy 2172 a Mazačky při 2,5násobné rychlosti hry potvrdily dalších 16 stavů s `valid=True`. Vlek se při odložení narovnal. Všechny čtyři vozy přehrály původní zvonek a dosedly s mezerou 0,0000 m.
+- Po obnovení obecných dat hry se kontrolní součty všech tří původních pozic i obou souborů obecných dat shodovaly se zálohou. DLL a AssetBundle v profilu `MoreScrapItems-Dev` se shodují se ZIPem. Konfigurace profilu zůstala beze změny s vypnutými testy.
+
+### Automatické sestavení na Windows
+
+- V protokolu Code Integrity potvrdily události 3077, že Smart App Control zablokoval nepodepsané knihovny Burst JIT i `libvorbis64.dll`. Nastavení ochrany zůstalo beze změny.
+- [`Build-Mod.ps1`](../README.md#build-the-mod) bez parametrů spustil Unity 2022.3.9f1 s vypnutou kompilací Burst, ověřil oba zvuky, sestavil plugin a úspěšně ověřil ZIP. AssetBundle se bajt po bajtu shodoval s herním testem. DLL měla v metadatech novější identifikátor commitu, instrukce IL se shodovaly.
+- V izolované zkoušce se simulovanými výstupy Unity skript zastavil balení při chybovém návratovém kódu, prázdném nebo starém balíčku, chybějícím potvrzení dokončení, chybějícím gongu či zvonku a chybách FSBTool nebo Burst. Nezměněný manifest se starším časem zápisu prošel kontrolou obsahu.
+
+### Kontroly po revizi PR #8
+
+- Po přepnutí původního zvonku na PCM potvrdil log Unity nový import `Ringhoffer240Bell.wav`. Oba klipy prošly kontrolou a sestavení v Unity 2022.3.9f1 i ověření ZIPu proběhlo dvakrát. Úplně čistý import celého projektu bez mezipaměti se nezkoušel.
+- V PowerShellu 5.1 a 7.6.9 prošla simulace nefunkčního prvního kandidáta na Python. Při automatickém hledání skript pokračoval s funkčním interpretem z PATH, při výslovném zadání nefunkčního přes `-PythonPath` skončil chybou.
+- Blender 5.2.1 ověřil všech sedm modelů včetně vyhodnocení modifikátorů. Dočasný modifikátor Array na výzdobě vozu 240 ji protáhl nad střechu. Exportér přesah správně odmítl i s `--validate-only`. Změna se do zdroje neuložila.
+- Dva vozy 240 ležely na shodných souřadnicích. Před prvním uložením ve hře v81 dostal vánoční vůz za 213 příznak `deactivated`. Po načtení kopie zůstal jen běžný vůz za 121. Po odstranění příznaku, uložení a restartu se načetly obě podoby se správnými cenami. Kontrolní součty původních pozic a obnovených obecných dat se shodovaly se zálohou.
+
 ## Vánoční podoba soupravy Ringhoffer 2172 — 2026-12-25
 
 ### Ověřeno na macOS
