@@ -233,10 +233,9 @@ public static class MoreScrapAssetBuilder
         material.SetFloat("_DoubleSidedNormalMode", 2);     // keep the upward normals on both sides
         material.SetFloat("_CullMode", 0);
         material.SetFloat("_CullModeForward", 0);
-        // Barely readable in a dark corridor, never a light of its own.
+        // Steam should disappear with the mug when the ship lights go out.
         material.SetFloat("_UseEmissiveIntensity", 0);
-        material.SetColor("_EmissiveColor", Color.white * .12f);
-        material.SetFloat("_EmissiveExposureWeight", .6f);
+        material.SetColor("_EmissiveColor", Color.black);
         material.renderQueue = 3000;
         UnityEditor.Rendering.HighDefinition.HDShaderUtils.ResetMaterialKeywords(material);
         material.SetShaderPassEnabled("ShadowCaster", false);
@@ -251,6 +250,8 @@ public static class MoreScrapAssetBuilder
             throw new Exception("MugSteam: expected a 512x512 texture with mipmaps.");
         if (!GraphicsFormatUtility.HasAlphaChannel(texture.graphicsFormat))
             throw new Exception("MugSteam: the texture lost its alpha channel.");
+        if (material.GetColor("_EmissiveColor").maxColorComponent > 0)
+            throw new Exception("MugSteam: steam must not glow in the dark.");
         if (!material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT") || !material.IsKeywordEnabled("_DOUBLESIDED_ON") ||
             material.GetFloat("_ZWrite") != 0 || material.renderQueue < 2501)
             throw new Exception("MugSteam: expected a transparent, double-sided material without depth write.");

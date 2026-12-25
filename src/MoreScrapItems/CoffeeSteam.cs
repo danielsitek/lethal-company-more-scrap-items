@@ -9,7 +9,7 @@ public sealed class CoffeeSteam : MonoBehaviour
     private const float Period = 3.2f;              // seconds from the coffee until gone
     private const float Rise = .16f, Sway = .012f;
     private const float StartWidth = .06f, EndWidth = .12f, Aspect = 1.35f;
-    private const float Opacity = .34f;
+    private const float Opacity = .22f;
     private const float MaxDistance = 15f, MaxTrail = .1f;
     private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 

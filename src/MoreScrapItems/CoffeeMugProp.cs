@@ -21,6 +21,7 @@ public sealed class CoffeeMugProp : GrippedProp
     [SerializeField] private AudioClip[] sipClips = null!;
     [SerializeField] private AudioClip emptyClip = null!;
     private int sips = -1;                                  // unknown until spawned
+    private int? collectedDay;
 
     private PlayerControllerB? drinker;                     // only while a gesture runs
     private bool emptyGesture, sounded, ownsInput;
@@ -91,17 +92,23 @@ public sealed class CoffeeMugProp : GrippedProp
         if (ownsInput) player.activatingItem = true;        // no scrolling or dropping halfway
     }
 
-    // The game counts scrap in the ship at its price on arrival and takes off the current one when it leaves.
-    // It keeps these numbers on every client (SetItemInElevator), and so does this.
+    // SetItemInElevator calls this on each client as soon as it adds the price. The player
+    // can drink before dropping the mug, when scrapDroppedInShip doesn't contain it yet.
+    public override void OnBroughtToShip()
+    {
+        base.OnBroughtToShip();
+        collectedDay = StartOfRound.Instance?.gameStats?.daysSpent;
+    }
+
     private void LowerTotals(int drop, PlayerControllerB? player)
     {
         var level = RoundManager.Instance;
         if (!isInShipRoom || scrapPersistedThroughRounds || level == null) return;
-        // Only the host marks scrap from earlier rounds. This list is filled and cleared on every client.
-        if (level.scrapDroppedInShip == null || !level.scrapDroppedInShip.Contains(this)) return;
-        level.scrapCollectedInLevel -= drop;
+        // Only the host marks surviving scrap at round end. EndOfGame advances daysSpent on all peers.
         var round = StartOfRound.Instance;
-        var stats = round == null ? null : round.gameStats?.allPlayerStats;
+        if (!collectedDay.HasValue || round == null || collectedDay != round.gameStats?.daysSpent) return;
+        level.scrapCollectedInLevel -= drop;
+        var stats = round.gameStats?.allPlayerStats;
         if (player != null && stats != null && player.playerClientId < (ulong)stats.Length && stats[player.playerClientId] != null)
             stats[player.playerClientId].profitable -= drop;
         if (HUDManager.Instance != null) HUDManager.Instance.SetQuota(level.scrapCollectedInLevel);

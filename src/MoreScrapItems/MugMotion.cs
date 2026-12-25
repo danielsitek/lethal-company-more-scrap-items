@@ -21,7 +21,9 @@ public static class MugMotion
 
     // The game's one-handed pose, needed to turn mug keys into hand offsets.
     private static readonly Quaternion AnimatedHand = Quaternion.Euler(8.653f, 101.069f, 89.179f);    // camera space
-    private static readonly Vector3 AnimatedHandPosition = new(.375f, -.235f, .594f);
+    // Calibrated against the camera-space rim in v81. The preview rig puts the hand
+    // farther from the eye, which would pull the rim through the 5 cm near plane in game.
+    private static readonly Vector3 AnimatedHandPosition = new(.360f, -.300f, .527f);
 
     // Mug measurements, in item space.
     private static readonly Vector3 Lip = new(0, .108f, .09f);      // MouthPoint in the model
@@ -43,7 +45,7 @@ public static class MugMotion
     private static readonly float TurnToMouth = Mathf.DeltaAngle(Mathf.Atan2(RestFacing.x, RestFacing.z) * Mathf.Rad2Deg, 180);
 
     // First person, camera space. The mouth is higher than a real one, or the coffee would be out of view.
-    private static readonly Vector3 Mouth = new(0, -.072f, .095f);
+    private static readonly Vector3 Mouth = new(0, -.065f, .11f);
     // Third person, from the head bone: just outside the mask.
     private static readonly Vector3 MaskMouth = new(0, .05f, .214f);
 

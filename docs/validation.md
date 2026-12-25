@@ -9,13 +9,19 @@ Ověřeno na macOS, **bez Unity a bez hry**:
 - Hladina kávy byla porovnána s exportovaným modelem v 303 936 polohách. Nikde nevzniká mezera u stěny a káva neproniká ven.
 - Plugin se přeložil bez chyb a varování proti referenčním knihovnám hry v81. Unity builder prošel jen typovou kontrolou proti náhradám.
 - S náhradními třídami hry prošlo 115 kontrol. Pokrývají cenu a doušky, přerušená gesta, pozdní připojení, ukládání, výšku na podlaze a součet sebraného šrotu. Scénář o 22 krocích a 150 náhodných her potvrdily, že se hrnek po odložení, předání jinému hráči, smrti ani pozdním připojení znovu nenaplní.
-- Zvuky byly zkontrolovány jen podle průběhu, spektra a hlasitosti. Nikdo je zatím neposlouchal.
+- Kontrola zvuků na macOS pokryla průběh, spektrum a hlasitost.
 
-Zbývá ověřit na Windows a ve hře:
+Ověření na Windows ve hře v81:
 
-- Sestavení přes `Build-Mod.ps1` a vytvořené soubory `.meta`, materiály a prefab. Zdrojové textury `MugSteam.png` a `QuotaMugVariant7BaseColor.png` zatím `.meta` nemají.
-- [Test hrnku](spawn-testing.md#hrnek-s-kávou) se dvěma hráči.
-- Metody `RoundManager.CollectNewScrapForThisRound` a `StartOfRound.EndOfGame` v knihovně v81. Seznam `scrapDroppedInShip` se má plnit a na konci kola mazat u všech hráčů. Referenční knihovny těla metod neobsahují. Na hladinu a cenu hrnku to nemá vliv, jen na součet sebraného šrotu.
+- [Test úchopu](spawn-testing.md#hrnek-s-kávou) s finálním ZIPem na prázdné pozici prošel. Všech 10 objektů mělo správný `TEST_SCAN_NODE`, všech 6 gest a 7 stavů hrnku mělo `valid=True`. Cena i součet klesaly z 80 na 70, 60, 51, 41 a 32. Prázdný hrnek zůstal za 32, káva a pára zmizely, kamera i ovládání se po každém gestu vrátily do původního stavu. Po odložení hlásil `MUG_FLOOR` mezeru 0,0000 m.
+- `Build-Mod.ps1` s Unity 2022.3.9f1 a místními knihovnami profilu `MoreScrapItems-Dev` prošel včetně kontroly ZIPu 0.1.0. Plugin se přeložil bez chyb a varování. Unity vytvořilo materiály, prefab a chybějící soubory `.meta`. Hrnek má 1 416 trojúhelníků, rozměry 0,255 × 0,220 × 0,190 m a sedm variant textury 1024 × 1024. Kontrola balíčku nově vyžaduje i zvuky `MugSip1`, `MugSip2` a `MugEmpty`.
+- Testy běžely v kopiích vývojového profilu na samostatných pozicích, část při 1,5 až 2násobné rychlosti. Po úpravě úchopu a dráhy ruky byl okraj u úst přibližně 11 cm před kamerou vestoje a 9 cm v podřepu. Blízká ořezová rovina je 5 cm. Po vypnutí emise materiálu pára při zhasnutí lodi zmizela. Oba doušky i zvuk prázdného hrnku prošly poslechem samostatných WAV. Ve hře se ověřilo přehrávání na obou stranách podle stavu `AudioSource`, nikoli hlasitost v celkovém mixu.
+- Druhá místní instance v LAN se připojila během držení hrnku. Oba hráči měli 3 doušky za 60, po napití 2 za 51. Na snímcích druhého hráče je vidět potisk, úchop i přiložení k masce. Odložení, převzetí druhým hráčem a přepnutí slotů zachovaly stav. Vynucené odložení uprostřed pití ukončilo gesto i zvuk a uvolnilo ovládání.
+- V81 přičte cenu v `SetItemInElevator` a zavolá `OnBroughtToShip`. Do `scrapDroppedInShip` se hrnek dostane až po odložení. Před opravou po prvním doušku zůstával součet 80 místo 70. Nyní se zaznamená den započítání. Při zkoušce přes herní metodu na obou instancích klesl součet u každé o 9 při změně ceny z 60 na 51. Po testovacím zvýšení `daysSpent` stejně jako v `EndOfGame` zůstal při změně z 51 na 41 u obou beze změny. Test simuloval přechod dne, neproběhly dvě celé mise.
+- Po uložení a restartu bez vývojového spawnu se obnovily tři hrnky s 5, 3 a 0 doušky za 90, 68 a 32 i běžná a vánoční 240. Původní DLL a AssetBundle z `release-inputs/` vytvořily pozici bez údajů o doušcích. Testovací nástroj před uložením odstranil z instancí příznak `HideAndDontSave`, jinak je hra ve verzi 0.1.0 vynechala. Hrnek za 73 se načetl plný za 73 a po napití měl cenu 64. Součet nového šrotu zůstal nulový.
+- Šest hrnků vygenerovaných na měsíci při váze 1000 mělo mezeru nad podkladem 0,0000 m. Při přerušení doušku přes `DropAllHeldItems` a `TeleportPlayer` byla mezera na lodi 0,0000 m. Po smrti při gestu prázdného hrnku se uvolnilo ovládání a odchylka na odlétající lodi byla menší než 0,3 mm. Test nepoužil skutečný teleportér.
+- Při samostatné zkoušce úhlů pohledu došlo k napití před automatickou sekvencí a při prudké změně pohledu nahoru neprošla kontrola náklonu. Zkouška prázdného hrnku při ustáleném pohledu nahoru poté proběhla i s návratem ovládání. Při automatickém testu nech hráče v klidu.
+- DLL a AssetBundle v profilu `MoreScrapItems-Dev` se shodují se ZIPem. `QuotaMugRarity` je 35, obě vývojové volby jsou vypnuté a `HoldingTestItem` je prázdné. Po obnovení obecných dat hry se kontrolní součty všech tří původních pozic i obou souborů obecných dat shodovaly se zálohou.
 
 Známé omezení: pokud v uložené hře chybí údaj o doušcích nebo nesouhlasí počet hrnků, načtou se všechny plné a s uloženou cenou. Stane se to třeba po uložení ve verzi modu bez kávy.
 

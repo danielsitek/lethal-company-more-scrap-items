@@ -4,33 +4,56 @@ using UnityEngine;
 namespace Dan.MoreScrapItems;
 
 // The game adds 4 cm to Item.verticalOffset when a player or an enemy puts an item down, but not when it spawns,
-// falls or stands on a counter. The mug keeps its true offset and takes the 4 cm off only for those two calculations.
+// falls or stands on a counter. Compensate only while the game computes the drop point.
 internal static class MugFloor
 {
-    private const float Lift = .04f;
+    private readonly struct DropOffset : System.IDisposable
+    {
+        private readonly Item? item;
+        private readonly float offset;
+
+        public DropOffset(GrabbableObject prop)
+        {
+            item = prop is CoffeeMugProp ? prop.itemProperties : null;
+            offset = item == null ? 0 : item.verticalOffset;
+            if (item != null) item.verticalOffset = offset - .04f;
+        }
+
+        public void Dispose()
+        {
+            if (item != null) item.verticalOffset = offset;
+        }
+    }
 
     public static void Track()
     {
         On.GrabbableObject.GetItemFloorPosition += GetItemFloorPosition;
         On.GrabbableObject.GetPhysicsRegionOfDroppedObject += GetPhysicsRegionOfDroppedObject;
+        On.GrabbableObject.GetPhysicsRegionOfDroppedObjectSynced += GetPhysicsRegionOfDroppedObjectSynced;
     }
 
     private static Vector3 GetItemFloorPosition(On.GrabbableObject.orig_GetItemFloorPosition original, GrabbableObject self, Vector3 start)
     {
-        if (self is not CoffeeMugProp) return original(self, start);
-        float offset = self.itemProperties.verticalOffset;
-        self.itemProperties.verticalOffset = offset - Lift;
-        try { return original(self, start); }
-        finally { self.itemProperties.verticalOffset = offset; }
+        using var offset = new DropOffset(self);
+        return original(self, start);
     }
 
     private static Unity.Netcode.NetworkObject GetPhysicsRegionOfDroppedObject(
-        On.GrabbableObject.orig_GetPhysicsRegionOfDroppedObject original, GrabbableObject self, PlayerControllerB player, out Vector3 hitPoint)
+        On.GrabbableObject.orig_GetPhysicsRegionOfDroppedObject original, GrabbableObject self,
+        PlayerControllerB player, out Vector3 hitPoint, bool disallowDroppingAhead)
     {
-        if (self is not CoffeeMugProp) return original(self, player, out hitPoint);
-        float offset = self.itemProperties.verticalOffset;
-        self.itemProperties.verticalOffset = offset - Lift;
-        try { return original(self, player, out hitPoint); }
-        finally { self.itemProperties.verticalOffset = offset; }
+        using var offset = new DropOffset(self);
+        return original(self, player, out hitPoint, disallowDroppingAhead);
+    }
+
+    // DropAllHeldItems uses the synced positions on death and teleport.
+    private static Unity.Netcode.NetworkObject GetPhysicsRegionOfDroppedObjectSynced(
+        On.GrabbableObject.orig_GetPhysicsRegionOfDroppedObjectSynced original, GrabbableObject self,
+        PlayerControllerB player, out Vector3 hitPoint, bool disallowDroppingAhead, Vector3 playerPosition,
+        Vector3 dropPosition, Vector3 playerCamPosition, Vector3 playerCamRotation)
+    {
+        using var offset = new DropOffset(self);
+        return original(self, player, out hitPoint, disallowDroppingAhead, playerPosition, dropPosition,
+            playerCamPosition, playerCamRotation);
     }
 }

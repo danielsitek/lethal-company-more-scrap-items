@@ -12,7 +12,7 @@ public static class MugGrip
     public static readonly GripProfile Hand = new(
         handRotation: new(-25.7f, 15, -5.7f),
         thirdPersonHandRotation: new Vector3(-21, 35.2f, -7.1f),
-        armOffset: new(.094f, -.053f, .025f),
+        armOffset: new(.094f, .037f, .025f),
         fingers: new Vector3[]
         {
             new(23.3f, 60, -39.9f), new(-36.2f, -3.5f, -8.5f),   // thumb

@@ -432,17 +432,19 @@ public sealed class Plugin : BaseUnityPlugin
             Logger.LogInfo($"DROP_TEST {TitleOf(prop)}: released={!prop.isHeld && prop.parentObject == null}");
             LogFrameState(prop, "placed");
             LogTramState(prop, "placed", requestedLook);
-            if (IsTram(prop.itemProperties.name))
+            if (prop is CoffeeMugProp || IsTram(prop.itemProperties.name))
             {
+                string label = prop is CoffeeMugProp ? "MUG_FLOOR" : "TRAM_FLOOR";
                 var bounds = prop.mainObjectRenderer.bounds;
-                // The game places the whole set at the drop point, between the two cars.
-                foreach (var renderer in prop.GetComponentsInChildren<MeshRenderer>())
-                    bounds.Encapsulate(renderer.bounds);
+                // Include both cars of a tram set, but exclude the mug's moving steam.
+                if (prop is not CoffeeMugProp)
+                    foreach (var renderer in prop.GetComponentsInChildren<MeshRenderer>())
+                        bounds.Encapsulate(renderer.bounds);
                 if (Physics.Raycast(bounds.center + Vector3.up * .5f, Vector3.down, out var floor, 2,
                     LayerMask.GetMask("Room", "Colliders"), QueryTriggerInteraction.Ignore))
-                    Logger.LogInfo($"TRAM_FLOOR gap={bounds.min.y - floor.point.y:F4}; bounds={bounds.size}");
+                    Logger.LogInfo($"{label} gap={bounds.min.y - floor.point.y:F4}; bounds={bounds.size}");
                 else
-                    Logger.LogWarning("TRAM_FLOOR no floor raycast hit.");
+                    Logger.LogWarning($"{label} no floor raycast hit.");
             }
             if (prop.GetComponent<FramePresentation>() != null)
             {
@@ -565,7 +567,11 @@ public sealed class Plugin : BaseUnityPlugin
             int before = mug.SipsLeft;
             bool empty = before == 0;
             int price = empty ? mug.scrapValue : MugCoffee.PriceAfterSip(mug.scrapValue, before);
+            int expectedTotal = RoundManager.Instance.scrapCollectedInLevel;
+            if (mug.isInShipRoom && !mug.scrapPersistedThroughRounds) expectedTotal -= mug.scrapValue - price;
             mug.UseItemOnClient();
+            int total = RoundManager.Instance.scrapCollectedInLevel;
+            if (total != expectedTotal) Logger.LogError($"MUG_TOTAL {sip}: got {total}, expected {expectedTotal}.");
             bool started = mug.Drinking && player.activatingItem;
             yield return new WaitForSeconds(empty ? MugMotion.EmptyMoment : MugMotion.SipMoment);
             float lean = HeadLean.Applied;

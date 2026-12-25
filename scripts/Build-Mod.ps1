@@ -59,7 +59,7 @@ foreach ($path in @($log, "$output/morescrapassets", "$output/asset-validation.t
 # Unity preserves the manifest timestamp if its contents are identical.
 $assets = Get-Content -LiteralPath "$output/morescrapassets.manifest"
 $report = Get-Content -LiteralPath "$output/asset-validation.txt"
-foreach ($clip in 'Ringhoffer240Bell', 'Ringhoffer240Gong') {
+foreach ($clip in 'Ringhoffer240Bell', 'Ringhoffer240Gong', 'MugSip1', 'MugSip2', 'MugEmpty') {
     if ($assets -notcontains "- Assets/MoreScrapItems/Audio/$clip.wav" -or
         -not ($report -match "^$clip samples=[1-9]\d* ")) {
         throw "Missing audio in the bundle manifest or validation report: $clip"
