@@ -3,7 +3,8 @@
   blender --background --python-exit-code 1 --python scripts/Create-QuotaMug.py -- --project-root .
 
 --textures-only  keep the saved mesh; read the sources again, rewrite the atlases, pack them and render the icons
---skip-icon      skip the icon render, still write the atlases and the Blender file
+--skip-icon      skip both icon renders, still write the atlases and the Blender file
+--package-icon-only  render only packaging/icon.png from the saved model and existing atlas
 
 Sources: Art/Source/QuotaMug (enamel grain, speckles, coffee, stains, steam) and Art/Source/QuotaMugLabels.
 LOOKS gives every Label<n>.png its enamel colours; the result is QuotaMugVariant<n>BaseColor.png. QuotaMugBaseColor.png is a copy of look 1.
@@ -25,9 +26,13 @@ from mathutils import Vector
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--project-root', type=Path, required=True)
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument('--package-icon-only', action='store_true')
+mode.add_argument('--textures-only', action='store_true')
 parser.add_argument('--skip-icon', action='store_true')
-parser.add_argument('--textures-only', action='store_true')
 args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
+if args.package_icon_only and args.skip_icon:
+    parser.error('--package-icon-only cannot be combined with --skip-icon')
 root = args.project_root.resolve()
 sources = root / 'Art/Source/QuotaMug'
 labels = root / 'Art/Source/QuotaMugLabels'
@@ -740,8 +745,11 @@ def add_steam(scene, camera, wisps):
         scene.collection.objects.link(obj)
 
 
-def render_icon():
-    """Three-quarter view of the saved model on a transparent background, for the inventory and the package."""
+PACKAGE_LOOK = 2  # Ringhoffer 240
+
+
+def render_icons():
+    """Render the inventory with the packed atlas and the package with a tram print."""
     bpy.ops.wm.open_mainfile(filepath=str(blend_path))
     scene = bpy.context.scene
     scene.world = bpy.data.worlds.new('IconWorld')
@@ -773,21 +781,26 @@ def render_icon():
     scene.render.film_transparent = True
     scene.render.image_settings.file_format = 'PNG'
     scene.render.image_settings.color_mode = 'RGBA'
-    scene.render.filepath = str(models / 'QuotaMugIcon.png')
+    if not args.package_icon_only:
+        scene.render.filepath = str(models / 'QuotaMugIcon.png')
+        bpy.ops.render.render(write_still=True)
+
+    # Change the shared mug and coffee material in memory only, after the inventory render.
+    material = scene.objects['QuotaMug'].active_material
+    atlas, = (node for node in material.node_tree.nodes if node.type == 'TEX_IMAGE')
+    atlas.image = bpy.data.images.load(str(textures / f'QuotaMugVariant{PACKAGE_LOOK}BaseColor.png'))
+    scene.render.resolution_x = scene.render.resolution_y = 256
+    scene.render.filepath = str(root / 'packaging/icon.png')
     bpy.ops.render.render(write_still=True)
-    icon = bpy.data.images.load(str(models / 'QuotaMugIcon.png'), check_existing=False)
-    icon.scale(256, 256)
-    icon.filepath_raw = str(root / 'packaging/icon.png')
-    icon.file_format = 'PNG'
-    icon.save()
 
 
-write_textures()
-if args.textures_only:
-    bpy.ops.wm.open_mainfile(filepath=str(blend_path))
-    pack_and_save()
-else:
-    write_blend()
+if not args.package_icon_only:
+    write_textures()
+    if args.textures_only:
+        bpy.ops.wm.open_mainfile(filepath=str(blend_path))
+        pack_and_save()
+    else:
+        write_blend()
 if not args.skip_icon:
-    render_icon()
+    render_icons()
 print('QUOTA_MUG_COMPLETE')

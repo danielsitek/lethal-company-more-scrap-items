@@ -17,7 +17,7 @@ public sealed class Plugin : BaseUnityPlugin
 {
     public const string Guid = "danielsitek.more-scrap-items";
     public const string Name = "More Scrap Items";
-    public const string Version = "0.2.0";
+    public const string Version = "0.2.1";
     private AssetBundle? assets;
     private readonly List<Item> registered = new();
     private ConfigEntry<bool>? testSpawn;

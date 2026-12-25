@@ -1,6 +1,10 @@
-# More Scrap Items 0.2.0
+# More Scrap Items 0.2.1
 
 More Scrap Items adds seven pieces of scrap to **Lethal Company**. Collect three Prague trams and three portraits of Sírius the dog, or decide how much of your quota you're willing to drink.
+
+## What's new in 0.2.1
+
+The Thunderstore icon now shows the cream mug with the red Ringhoffer 240 tram. The in-game inventory icon and gameplay are unchanged.
 
 ## What's new in 0.2.0
 
