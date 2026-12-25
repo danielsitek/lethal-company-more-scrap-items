@@ -31,15 +31,17 @@ textures_dir = root / 'Assets/MoreScrapItems/Textures'
 report_path = art_dir / 'optimization-report.json'
 report = json.loads(report_path.read_text(encoding='utf-8')) if report_path.is_file() else {}
 # Generated models without an optimization-report entry: expected size in metres (x, y, z; None = unchecked).
-EXPECTED_SIZE = {'Ringhoffer240': (.540, None, None), 'Ringhoffer2172': (1.094, .1148, .2273),
+EXPECTED_SIZE = {'Ringhoffer240': (.540, .1276, .2419), 'Ringhoffer2172': (1.094, .1148, .2273),
                  'Mazacka': (.6242, .1203, .2019), 'MazackaChristmas': (.6242, .1203, .2019)}
 # Z-up trams built like Ringhoffer240 keep the axis conversion on the FBX root instead of baking it.
 UNBAKED_AXIS_MODELS = {'Ringhoffer240', 'Ringhoffer2172', 'Mazacka', 'MazackaChristmas'}
 # Models made of several rigid meshes; every other model has exactly one, named after the item.
-MODEL_PARTS = {'Ringhoffer2172': ('Ringhoffer2172', 'Ringhoffer2172Trailer')}
+MODEL_PARTS = {'Ringhoffer240': ('Ringhoffer240', 'Ringhoffer240Decoration'),
+               'Ringhoffer2172': ('Ringhoffer2172', 'Ringhoffer2172Trailer')}
 # Empties the asset builder turns into lights and joints; these models also need an emissive atlas.
 MAZACKA_ANCHORS = ('LightHeadlight', 'LightHeadlightTarget', 'LightSaloon', 'LightCargo')
 MODEL_ANCHORS = {
+    'Ringhoffer240': ('LightHeadlight', 'LightHeadlightTarget', 'LightSaloon', 'LightPlatform'),
     'Ringhoffer2172': ('TrailerPivot', 'LightHeadlight', 'LightHeadlightTarget', 'LightMotorSaloon', 'LightTrailerSaloon'),
     'Mazacka': MAZACKA_ANCHORS, 'MazackaChristmas': MAZACKA_ANCHORS,
 }
@@ -122,6 +124,11 @@ def check_and_export(name):
     vertices = [obj.matrix_world @ vertex.co for obj in meshes for vertex in obj.data.vertices]
     low = Vector(min(v[i] for v in vertices) for i in range(3))
     high = Vector(max(v[i] for v in vertices) for i in range(3))
+    if name == 'Ringhoffer240':
+        # The plugin takes the collider from the car alone, and shows the decoration only at Christmas.
+        car = [meshes[0].matrix_world @ vertex.co for vertex in meshes[0].data.vertices]
+        if any(min(v[i] for v in car) > low[i] + .001 or max(v[i] for v in car) < high[i] - .001 for i in range(3)):
+            raise RuntimeError(f'{name}: the decoration must stay inside the bounds of the car.')
     if not args.allow_bounds_change:
         if name in report:
             previous = report[name]['bounds']
