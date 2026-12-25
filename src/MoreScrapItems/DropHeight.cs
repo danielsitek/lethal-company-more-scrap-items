@@ -5,7 +5,7 @@ namespace Dan.MoreScrapItems;
 
 // The game adds 4 cm to Item.verticalOffset when a player or an enemy puts an item down, but not when it spawns,
 // falls or stands on a counter. Compensate only while the game computes the drop point.
-internal static class MugFloor
+internal static class DropHeight
 {
     private readonly struct DropOffset : System.IDisposable
     {
@@ -14,7 +14,7 @@ internal static class MugFloor
 
         public DropOffset(GrabbableObject prop)
         {
-            item = prop is CoffeeMugProp ? prop.itemProperties : null;
+            item = prop is GrippedProp ? prop.itemProperties : null;
             offset = item == null ? 0 : item.verticalOffset;
             if (item != null) item.verticalOffset = offset - .04f;
         }

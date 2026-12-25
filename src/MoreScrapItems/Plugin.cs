@@ -73,7 +73,7 @@ public sealed class Plugin : BaseUnityPlugin
         Register("SiriusUpright", "Sírius portrait", 71006, 90, 180, 1.06f, uprightRarity.Value);
         Register("LordSirius", "Lord Sírius", 71007, 220, 400, 1.06f, lordRarity.Value);
         HeadLean.Track();
-        MugFloor.Track();
+        DropHeight.Track();
         On.RoundManager.DespawnPropsAtEndOfRound += CoffeeMugProp.EndRound;
         On.StartOfRound.SyncShipUnlockablesClientRpc += ShipScrapValues.Sync;
         Logger.LogInfo($"More Scrap Items {Version} registered: {string.Join(", ", registered.Select(item => item.itemName))}.");
@@ -141,7 +141,10 @@ public sealed class Plugin : BaseUnityPlugin
         var sound = MakeSound(id, id == "QuotaMug" ? 1700f : 650f);
         item.grabSFX = sound; item.dropSFX = sound; item.pocketSFX = sound;
         item.restingRotation = Vector3.zero;
-        item.verticalOffset = collider.size.y / 2;
+        // In Unity the picture and the right side of each tram (nose along -X) face +Z.
+        // v81 adds 90 degrees to the dropper's yaw before applying floorYOffset.
+        if (IsFrame(id) || IsTram(id)) item.floorYOffset = 90;
+        item.verticalOffset = collider.size.y / 2 - collider.center.y;
         FrameGrip.Poses.TryGetValue(id, out var frameGrip);
         item.positionOffset = frameGrip?.ItemPosition ?? id switch {
             "QuotaMug" => MugGrip.ItemPosition,
@@ -168,8 +171,6 @@ public sealed class Plugin : BaseUnityPlugin
             if (bell == null) throw new InvalidOperationException("Missing tram bell; update DLL and asset bundle together.");
             item.dropSFX = bell;
             item.clinkAudios = new[] { bell };
-            // The game lifts discarded props approximately 4 cm above their resting offset.
-            item.verticalOffset = collider.size.y / 2 - collider.center.y - .04f;
         }
         item.spawnPrefab = prefab;
         PhysicsProp prop = id switch {
@@ -194,7 +195,7 @@ public sealed class Plugin : BaseUnityPlugin
         scan.maxRange = 13; scan.minRange = 1; scan.requiresLineOfSight = true;
         if (id == "QuotaMug" || IsFrame(id))
             prefab.AddComponent<MaterialVariant>().Configure(prop, mainRenderer, LoadMaterialVariants(id));
-        if (prop is CoffeeMugProp mug) ConfigureMug(mug, item, visual, collider);
+        if (prop is CoffeeMugProp mug) ConfigureMug(mug, item, visual);
         if (prop is SeasonalTramProp)
         {
             // Keeps the look across saves. Items already released without it (mug, landscape frame, Ringhoffer 240) must
@@ -222,9 +223,8 @@ public sealed class Plugin : BaseUnityPlugin
             var placed = assets.LoadAsset<GameObject>($"Assets/MoreScrapItems/Prefabs/{id}Placed.prefab");
             if (placed == null) throw new InvalidOperationException($"Missing placed model of {id}; update DLL and asset bundle together.");
             var placedBox = placed.GetComponent<BoxCollider>();
-            // The game raises a discarded prop by about 4 cm after applying verticalOffset.
             // Leave 0.1 mm clearance for the final rotation of the placed frame in v81.
-            item.verticalOffset = placedBox.size.y / 2 - placedBox.center.y - .04f + .0001f;
+            item.verticalOffset = placedBox.size.y / 2 - placedBox.center.y + .0001f;
             prefab.AddComponent<FramePresentation>().Configure(prop, visual.GetComponentInChildren<MeshFilter>(),
                 model, placed, collider, scanCollider);
             ((FrameProp)prop).Configure(AddGrip(prefab, id));
@@ -235,7 +235,7 @@ public sealed class Plugin : BaseUnityPlugin
         Logger.LogInfo($"Registered {item.itemName}; value {item.minValue}-{item.maxValue}; rarity {rarity}.");
     }
 
-    private void ConfigureMug(CoffeeMugProp mug, Item item, GameObject visual, BoxCollider collider)
+    private void ConfigureMug(CoffeeMugProp mug, Item item, GameObject visual)
     {
         var parts = visual.GetComponentsInChildren<Transform>(true);
         Transform Part(string name) => parts.FirstOrDefault(part => part.name == name)
@@ -250,7 +250,6 @@ public sealed class Plugin : BaseUnityPlugin
 
         // One click drinks; the mug never stays switched on.
         item.automaticallySetUsingPower = false;
-        item.verticalOffset = collider.size.y / 2 - collider.center.y;      // see MugFloor
         MugMotion.SetHold(item.positionOffset, item.rotationOffset);
         var prefab = mug.gameObject;
         var disc = prefab.AddComponent<CoffeeDisc>();
