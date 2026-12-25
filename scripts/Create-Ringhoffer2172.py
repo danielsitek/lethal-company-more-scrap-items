@@ -294,15 +294,14 @@ def light_up(x0, y0, x1, y1, color, strength, upwards=False):
     glow[y0:y1, x0:x1] = np.maximum(glow[y0:y1, x0:x1], lit)
 
 
-def cutout(name):
-    """A generated ornament keyed from its magenta background and cropped to its content."""
+def cutout(name, trim=.02):
+    """A generated ornament keyed from its magenta background, without edge rows covered less than trim."""
     px = load(name)
     spill = np.clip(np.minimum(px[..., 0], px[..., 2]) - px[..., 1], 0, 1)
     alpha = 1 - np.clip(spill * 2.5, 0, 1)
     px[..., 0] -= spill
     px[..., 2] -= spill
-    # Trim the thin tips of the needles, which would only blur into a haze at this size.
-    rows, columns = (np.where((alpha > .6).mean(axis=k) > .45)[0] for k in (1, 0))
+    rows, columns = (np.where((alpha > .6).mean(axis=k) > trim)[0] for k in (1, 0))
     crop = slice(rows[0], rows[-1] + 1), slice(columns[0], columns[-1] + 1)
     px, alpha = px[crop], alpha[crop]
     # Stronger colour keeps the needles green and the baubles bright once scaled down.
@@ -478,7 +477,8 @@ COOL, WARM = (.62, .80, 1.), (1., .72, .34)      # cold white LED strings, warm 
 
 def paint_christmas():
     """Decoration over the unchanged livery; bulbs glow through the emissive atlas."""
-    garland, sprig = cutout('christmas_garland'), cutout('christmas_sprig')
+    # The thin tips of the garland's needles would only blur into a haze at this size.
+    garland, sprig = cutout('christmas_garland', .45), cutout('christmas_sprig')
 
     # Motor car: a garland with fairy lights on the roof edge, continuous round the whole car.
     x, y, w, h = regions['eave']
@@ -1229,12 +1229,30 @@ assert triangle_count < MAX_TRIANGLES, triangle_count
 if not CHRISTMAS:
     bpy.ops.wm.save_as_mainfile(filepath=str(art / f'{ID}.blend'))
 
+def add_badge(path):
+    """Put the fir sprig into the empty upper right corner of the icon."""
+    size, right, top = 92, 8, 8
+    ornament, alpha = cutout('christmas_sprig')
+    k = resize(alpha, size, size)[..., None]
+    color = np.clip(resize(ornament * alpha[..., None], size, size) / np.maximum(k, 1e-3), 0, 1)
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    px = np.empty(w * h * 4, np.float32)
+    image.pixels.foreach_get(px)
+    px = np.flipud(px.reshape(h, w, 4)).copy()
+    view = px[top:top + size, w - right - size:w - right]
+    assert view[..., 3].max() == 0, 'The badge would cover the tram.'
+    view[:] = np.concatenate([color, k], axis=2)
+    image.pixels.foreach_set(np.flipud(px).ravel())
+    image.save()
+
+
 # Icon from the actual asset, with alpha and no backdrop.
 if not args.skip_icon:
     for obj in [o for o in bpy.data.objects if o.type == 'LIGHT']:
         obj.hide_render = True
-    if CHRISTMAS:      # the bulbs must still tell the two looks apart in an inventory slot
-        bsdf.inputs['Emission Strength'].default_value = 6
+    if CHRISTMAS:
+        bsdf.inputs['Emission Strength'].default_value = 3
     scene = bpy.context.scene
     world = bpy.data.worlds.new('IconWorld')
     scene.world = world
@@ -1261,4 +1279,6 @@ if not args.skip_icon:
     scene.render.image_settings.color_mode = 'RGBA'
     scene.render.filepath = str(models / f'{LOOK_ID}Icon.png')
     bpy.ops.render.render(write_still=True)
+    if CHRISTMAS:      # the decoration alone is too fine to tell the two looks apart in an inventory slot
+        add_badge(scene.render.filepath)
 print('RINGHOFFER2172_COMPLETE look=', args.look, 'tris=', triangle_count, 'dimensions=', dims, 'scale=', round(scale, 5))
