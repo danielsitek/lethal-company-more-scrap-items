@@ -41,6 +41,7 @@ public static class MoreScrapAssetBuilder
             MakeModel("Ringhoffer240", 1.0f);
             foreach (var tram in LitTramLength) MakeModel(tram.Key, 1.0f, null, tram.Value);
             ValidateMazackaColliders();
+            MakeChristmasMaterial("Ringhoffer2172");
             var mugVariants = MakeMaterialVariants("QuotaMug");
             AssetDatabase.SaveAssets();
             var itemAssets = new[] {
@@ -50,6 +51,7 @@ public static class MoreScrapAssetBuilder
                 Root + "/Prefabs/Mazacka.prefab", Root + "/Prefabs/MazackaChristmas.prefab",
                 Root + "/Models/QuotaMugIcon.png", Root + "/Models/MoonFrameIcon.png",
                 Root + "/Models/Ringhoffer240Icon.png", Root + "/Models/Ringhoffer2172Icon.png",
+                Root + "/Models/Ringhoffer2172ChristmasIcon.png", Root + "/Materials/Ringhoffer2172ChristmasAtlas.mat",
                 Root + "/Models/MazackaIcon.png", Root + "/Models/MazackaChristmasIcon.png", Root + "/Audio/Ringhoffer240Bell.wav"
             };
             var paths = itemAssets.Concat(mugVariants).ToArray();
@@ -90,20 +92,17 @@ public static class MoreScrapAssetBuilder
                     if (lights.Length != 3 || lights.Count(l => l.type == HDLightType.Spot) != 1 ||
                         lights.Count(l => l.type == HDLightType.Point) != 2)
                         throw new Exception(prefab.name + ": expected a headlight and two point lights.");
-                    var material = renderers[0].sharedMaterial;
-                    var emission = material.GetTexture("_EmissiveColorMap") as Texture2D;
-                    if (emission == null || emission.width != 512 || emission.height != 512 ||
-                        emission.mipmapCount <= 1 || !material.IsKeywordEnabled("_EMISSIVE_COLOR_MAP"))
-                        throw new Exception(prefab.name + ": expected an active 512x512 emissive atlas with mipmaps.");
+                    ValidateEmission(renderers[0].sharedMaterial);
                 }
                 report.Add($"{prefab.name} triangles={triangles} renderers={renderers.Length} materials=1 texture={texture.width}x{texture.height} format={texture.format} mipmaps={texture.mipmapCount} bounds={bounds.size:F4}");
             }
-            foreach (var path in mugVariants)
+            foreach (var path in itemAssets.Where(asset => asset.EndsWith(".mat")).Concat(mugVariants))
             {
                 var material = AssetDatabase.LoadAssetAtPath<Material>(path);
                 var texture = material.GetTexture("_BaseColorMap") as Texture2D;
                 if (texture == null || texture.width != 512 || texture.height != 512 || texture.mipmapCount <= 1)
                     throw new Exception(material.name + ": expected a 512x512 atlas with mipmaps.");
+                if (!mugVariants.Contains(path)) ValidateEmission(material);
                 report.Add($"{material.name} texture={texture.width}x{texture.height} format={texture.format} mipmaps={texture.mipmapCount}");
             }
             Directory.CreateDirectory("Builds/MoreScrapItems");
@@ -193,8 +192,32 @@ public static class MoreScrapAssetBuilder
             PrefabUtility.SaveAsPrefabAsset(root, Root + "/Prefabs/" + id + ".prefab");
         }
         finally { UnityEngine.Object.DestroyImmediate(root); }
-        if (id != textureId) return;
+        if (id == textureId) ConfigureIcon(id);
+    }
+
+    // The Christmas look of a tram that keeps its model: a second atlas with its own glow and icon.
+    static void MakeChristmasMaterial(string id)
+    {
+        id += "Christmas";
+        var texturePath = Root + "/Textures/" + id + "BaseColor.png";
+        ConfigureAtlas(texturePath);
+        var material = CreateMaterial(id + "Atlas", id, AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
+        AddEmission(material, id);
+        ConfigureIcon(id);
+    }
+
+    static void ValidateEmission(Material material)
+    {
+        var emission = material.GetTexture("_EmissiveColorMap") as Texture2D;
+        if (emission == null || emission.width != 512 || emission.height != 512 ||
+            emission.mipmapCount <= 1 || !material.IsKeywordEnabled("_EMISSIVE_COLOR_MAP"))
+            throw new Exception(material.name + ": expected an active 512x512 emissive atlas with mipmaps.");
+    }
+
+    static void ConfigureIcon(string id)
+    {
         var iconImporter = (TextureImporter)AssetImporter.GetAtPath(Root + "/Models/" + id + "Icon.png");
+        if (iconImporter == null) throw new Exception("Missing icon: " + id);
         iconImporter.textureType = TextureImporterType.Sprite;
         iconImporter.spriteImportMode = SpriteImportMode.Single;
         iconImporter.alphaIsTransparency = true;

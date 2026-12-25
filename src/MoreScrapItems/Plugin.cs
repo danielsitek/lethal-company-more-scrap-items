@@ -31,7 +31,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     private void Awake()
     {
-        testSpawn = Config.Bind("Development", "SpawnInShipForTesting", false, "Host only: spawn one of each item (Mazacka in both looks) near the player once per game launch, for local testing.");
+        testSpawn = Config.Bind("Development", "SpawnInShipForTesting", false, "Host only: spawn one of each item (Ringhoffer 2172 and Mazacka in both looks) near the player once per game launch, for local testing.");
         testHolding = Config.Bind("Development", "RunHoldingTest", false, "Local development only: use the game's normal grab and discard routines to inspect all items. Requires SpawnInShipForTesting.");
         holdingTestItem = Config.Bind("Development", "HoldingTestItem", "", "Optional item ID to limit the holding test to one item.");
         var mugRarity = Config.Bind("Spawn", "QuotaMugRarity", 25,
@@ -41,11 +41,16 @@ public sealed class Plugin : BaseUnityPlugin
         var tramRarity = Config.Bind("Spawn", "Ringhoffer240Rarity", 12,
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
         var tramSetRarity = Config.Bind("Spawn", "Ringhoffer2172Rarity", 12,
-            new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
+            new ConfigDescription("Relative spawn weight on all moons, both looks together. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
         var mazackaRarity = Config.Bind("Spawn", "MazackaRarity", 12,
             new ConfigDescription("Relative spawn weight on all moons, both looks together. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
+        var tramSetSeason = BindSeason("Ringhoffer2172", "Ringhoffer 2172 tram", "the everyday one");
         var mazackaSeason = BindSeason("Mazacka", "Mazacka", "the orange one");
-        SeasonalTramProp.RollChristmas = id => id == "Mazacka" && mazackaSeason();
+        SeasonalTramProp.RollChristmas = id => id switch {
+            "Ringhoffer2172" => tramSetSeason(),
+            "Mazacka" => mazackaSeason(),
+            _ => false
+        };
         handRotation = Config.Bind("Holding", "Ringhoffer2172HandRotation", HandGrip.DefaultHandRotation, "Wrist rotation added to the game's one-handed pose, in degrees. Also used by the Mazacka.");
         fingerCurl = Config.Bind("Holding", "Ringhoffer2172FingerCurl", Vector3.zero, "Extra finger curl in degrees: thumb, knuckles, fingertips. Positive closes the hand. Also used by the Mazacka.");
         ApplyGripSettings();
@@ -172,18 +177,26 @@ public sealed class Plugin : BaseUnityPlugin
         scan.maxRange = 13; scan.minRange = 1; scan.requiresLineOfSight = true;
         if (id == "QuotaMug")
             prefab.AddComponent<MaterialVariant>().Configure(prop, renderers[0], LoadMaterialVariants(id));
-        if (prop is TramSetProp tram)
-            tram.Configure(MakeCoupler(visual), visual.GetComponentsInChildren<Light>(true), prefab.AddComponent<HandGrip>());
-        if (prop is MazackaProp mazacka)
+        if (prop is SeasonalTramProp)
         {
-            // Keeps the look across saves. Older items must not start using it: the game stores the values
-            // in one list without IDs, so existing saves would shift.
+            // Keeps the look across saves. Items already released without it (mug, frame, Ringhoffer 240) must
+            // not start using it: the game stores the values in one list without IDs, so saves would shift.
             item.saveItemVariable = true;
             var christmasIcon = assets.LoadAsset<Sprite>($"Assets/MoreScrapItems/Models/{id}{ChristmasSuffix}Icon.png");
-            if (item.itemIcon == null || christmasIcon == null) throw new InvalidOperationException("Missing Mazacka icons; update DLL and asset bundle together.");
-            mazacka.Configure(looks!,
-                new[] { mainRenderer, renderers.First(renderer => renderer.name == id + ChristmasSuffix) },
-                christmasIcon, "Christmas " + title, prefab.GetComponentsInChildren<Light>(true), prefab.AddComponent<HandGrip>());
+            if (item.itemIcon == null || christmasIcon == null) throw new InvalidOperationException($"Missing {id} icons; update DLL and asset bundle together.");
+            var christmasTitle = "Christmas " + title;
+            var lights = prefab.GetComponentsInChildren<Light>(true);
+            var grip = prefab.AddComponent<HandGrip>();
+            if (prop is TramSetProp tram)
+            {
+                var christmas = assets.LoadAsset<Material>($"Assets/MoreScrapItems/Materials/{id}{ChristmasSuffix}Atlas.mat");
+                if (christmas == null) throw new InvalidOperationException($"Missing Christmas material of {id}; update DLL and asset bundle together.");
+                tram.Configure(MakeCoupler(visual), renderers, christmas, christmasIcon, christmasTitle, lights, grip);
+            }
+            else if (prop is MazackaProp mazacka)
+                mazacka.Configure(looks!,
+                    new[] { mainRenderer, renderers.First(renderer => renderer.name == id + ChristmasSuffix) },
+                    christmasIcon, christmasTitle, lights, grip);
         }
         if (id == "MoonFrame")
         {
@@ -287,7 +300,7 @@ public sealed class Plugin : BaseUnityPlugin
             if (!discoverable.Contains(prop))
                 Logger.LogError($"Ship save and late-join searches cannot find {TitleOf(prop)}.");
             if (prop is SeasonalTramProp tram && !MatchesLook(tram, requestedLook))
-                Logger.LogError($"Expected {requestedLook} {prop.itemProperties.itemName}, got {tram.CurrentLook} with renderer {tram.mainObjectRenderer?.name}.");
+                Logger.LogError($"Expected {requestedLook} {prop.itemProperties.itemName}, got {tram.CurrentLook} with renderer {tram.mainObjectRenderer?.name} and material {tram.mainObjectRenderer?.sharedMaterial.name}.");
             var expectedTitle = requestedLook == SeasonalTramProp.Look.Christmas
                 ? "Christmas " + prop.itemProperties.itemName : prop.itemProperties.itemName;
             var node = prop.GetComponentInChildren<ScanNodeProperties>();
@@ -440,12 +453,15 @@ public sealed class Plugin : BaseUnityPlugin
         LogTramState(tram, "reequipped", requestedLook);
     }
 
+    // Checks what is on screen, not just the stored choice.
     private static bool MatchesLook(SeasonalTramProp tram, SeasonalTramProp.Look requested)
     {
-        string model = requested == SeasonalTramProp.Look.Christmas ? "MazackaChristmas" : "Mazacka";
+        string look = tram.itemProperties.name + (requested == SeasonalTramProp.Look.Christmas ? ChristmasSuffix : "");
         var renderer = tram.mainObjectRenderer;
-        return tram.CurrentLook == requested && renderer != null && renderer.name == model &&
-            renderer.gameObject.activeInHierarchy;
+        if (tram.CurrentLook != requested || renderer == null || !renderer.gameObject.activeInHierarchy) return false;
+        return tram is TramSetProp
+            ? tram.GetComponentsInChildren<MeshRenderer>(true).All(car => car.sharedMaterial.name == look + "Atlas")
+            : renderer.name == look;
     }
 
     private void LogTramState(PhysicsProp prop, string expected, SeasonalTramProp.Look requestedLook)
@@ -462,7 +478,7 @@ public sealed class Plugin : BaseUnityPlugin
         {
             float bend = set.TrailerBend;
             valid &= held ? bend > 1f : bend < .01f;
-            details = $"; trailerBend={bend:F1}";
+            details += $"; trailerBend={bend:F1}";
         }
         if (tram is SeasonalTramProp seasonal)
         {
