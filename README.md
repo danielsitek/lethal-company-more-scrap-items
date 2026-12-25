@@ -1,18 +1,20 @@
 # More Scrap Items
 
-A Lethal Company mod by **danielsitek**. It adds the QUOTA mug, a picture frame featuring Sírius the dog, and three hand-sized Prague tram models that ring when dropped: Ringhoffer 240, Ringhoffer 2172 with a trailer and working lights, and the lubricating tram "Mazačka" 5572. In winter, the last two mostly turn up in their Christmas decoration.
+A Lethal Company mod by **danielsitek**. It adds the QUOTA mug, a picture frame featuring Sírius the dog, and three hand-sized Prague tram models that ring when dropped: Ringhoffer 240, Ringhoffer 2172 with a trailer, and the lubricating tram "Mazačka" 5572. All three have working lights, and in winter they mostly turn up in their Christmas decoration.
 
 | Item | Base value | Spawn weight | Triangles |
 | --- | --- | --- | --- |
 | Quota mug | 50–110 | 25 | 604 |
 | Sírius frame | 90–180 | 18 | 40 |
-| Ringhoffer 240 tram | 110–220 | 12 | 2,364 |
+| Ringhoffer 240 tram | 110–220 | 12 | 2,864 (Christmas 3,976) |
 | Ringhoffer 2172 tram | 110–220 | 12 | 3,992 |
 | Mazacka tram | 110–220 | 12 | 2,460 (Christmas 3,396) |
 
 Each spawned mug shows one of six "ai slop" prints; all players see the same print on a given mug.
 
-The Ringhoffer 2172 and the Mazacka are single items with two looks. When one spawns, the host picks the Christmas look with a chance of 95% from November to February and 5% for the rest of the year; the months and both chances are configurable for each tram. All players see the same look, and it is kept in the saved game.
+Each tram is a single item with two looks. When one spawns, the host picks the Christmas look with a chance of 95% from November to February and 5% for the rest of the year; the months and both chances are configurable for each tram. All players see the same look, and it is kept in the saved game.
+
+![Ringhoffer 240 in its everyday and Christmas look](docs/images/ringhoffer240-variants.jpg)
 
 ![Ringhoffer 2172 in its everyday and Christmas look](docs/images/ringhoffer2172-variants.jpg)
 
@@ -70,9 +72,9 @@ Follow the [release checklist](docs/release.md) to prepare the binaries, test th
 The configuration file is `BepInEx/config/danielsitek.more-scrap-items.cfg`.
 
 - `[Spawn]`: item spawn weights; 0 disables an item.
-- `[Ringhoffer2172]` and `[Mazacka]`: `ChristmasChanceInSeason` (95) and `ChristmasChanceOffSeason` (5) in percent, `SeasonFirstMonth` (11) and `SeasonLastMonth` (2). Only the host's settings and date matter.
-- `[Holding]`: position and rotation relative to the in-game grip; the Ringhoffer 2172 and the Mazacka share a wrist rotation and finger curl.
-- `[Development] SpawnInShipForTesting`: spawns all five items once for the local host, the Ringhoffer 2172 and the Mazacka in both looks.
+- `[Ringhoffer240]`, `[Ringhoffer2172]` and `[Mazacka]`: `ChristmasChanceInSeason` (95) and `ChristmasChanceOffSeason` (5) in percent, `SeasonFirstMonth` (11) and `SeasonLastMonth` (2). Only the host's settings and date matter.
+- `[Holding]`: position and rotation relative to the in-game grip; the three trams share a wrist rotation and finger curl.
+- `[Development] SpawnInShipForTesting`: spawns all five items for the local host, each tram in both looks.
 - `[Development] RunHoldingTest`: automatically tests normal game pickup and drop methods; requires test spawning to be enabled.
 
 Leave the development options disabled during normal play. See the [spawn testing guide](docs/spawn-testing.md) for a short setup procedure and `docs/validation.md` for completed checks and their limitations.

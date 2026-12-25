@@ -10,9 +10,9 @@
 
 | Atlas filename prefix | Textures | Storage |
 | --- | --- | --- |
-| `QuotaMug`, `MoonFrame`, `Ringhoffer240` | `BaseColor.png` | External PNG and packed copy |
-| `Ringhoffer2172`, `Mazacka`, `MazackaChristmas` | `BaseColor.png`, `Emissive.png` | External PNGs and packed copies |
-| `Ringhoffer2172Christmas` | `BaseColor.png`, `Emissive.png` | External PNGs only |
+| `QuotaMug`, `MoonFrame` | `BaseColor.png` | External PNG and packed copy |
+| `Ringhoffer240`, `Ringhoffer2172`, `Mazacka`, `MazackaChristmas` | `BaseColor.png`, `Emissive.png` | External PNGs and packed copies |
+| `Ringhoffer240Christmas`, `Ringhoffer2172Christmas` | `BaseColor.png`, `Emissive.png` | External PNGs only |
 
 For an edited mug, run from the project root:
 
@@ -22,9 +22,30 @@ For an edited mug, run from the project root:
 
 For the trams, use `--model Ringhoffer240`, `Ringhoffer2172`, `Mazacka` or `MazackaChristmas`. The script accepts the ID of any `Art/<ID>.blend`, and `--all` exports every model in turn. The two frame models `MoonFrame` and `MoonFramePlaced` share an atlas. Use `--all --validate-only` to check the sources without writing any FBX.
 
-Keep one visible, selectable mesh per item, except for the two cars of the 2172 set. Each mesh needs one UV map and all parts must share one material. The exporter checks these requirements, the packed and external textures, and the dimensions needed for the in-game grip. If you change the dimensions on purpose, first check the grip and collision, then use `--allow-bounds-change`. The script writes only the **FBX**. Save changed PNGs and the icon separately. After exporting, build the Unity bundle and the installation ZIP.
+Keep one visible, selectable mesh per item, except for the two cars of the 2172 set and the decoration of the 240. Each mesh needs one UV map and all parts must share one material. The exporter checks these requirements, the packed and external textures, and the dimensions needed for the in-game grip. If you change the dimensions on purpose, first check the grip and collision, then use `--allow-bounds-change`. The script writes only the **FBX**. Save changed PNGs and the icon separately. After exporting, build the Unity bundle and the installation ZIP.
 
-The second atlas `<ID>Emissive.png` (512 × 512, same UVs) is required for `Ringhoffer2172`, `Mazacka` and `MazackaChristmas` and optional for other items. It must be packed and match the external file. The Unity builder connects it to the material automatically. The 2172 atlas lights the saloons, lamps, clerestory, route box, tail marker and headlight.
+The second atlas `<ID>Emissive.png` (512 × 512, same UVs) is required for `Ringhoffer240`, `Ringhoffer2172`, `Mazacka` and `MazackaChristmas` and optional for other items. It must be packed and match the external file. The Unity builder connects it to the material automatically. The 2172 atlas lights the saloons, lamps, clerestory, route box, tail marker and headlight.
+
+### Ringhoffer 240, everyday and Christmas
+
+**Skip the first two commands after manual edits:** they overwrite the `.blend`, all four atlases and both icons.
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python scripts/Create-Ringhoffer240.py -- --project-root .
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python scripts/Create-Ringhoffer240.py -- --project-root . --look Christmas
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python scripts/Export-Edited-Model.py -- --project-root . --model Ringhoffer240
+```
+
+- Both looks share one `.blend`, one FBX and one UV map. `--look Christmas` writes only the Christmas atlases and icon. Run both looks after changing the atlas layout. `--skip-icon` gives a quick preview.
+- The FBX has two meshes with one material: the car `Ringhoffer240` (2,864 triangles) and `Ringhoffer240Decoration` (1,112), which the plugin shows only at Christmas (`Ringhoffer240Prop`). Keep both names. The decoration must stay inside the bounds of the car, because the collider comes from the car alone; the exporter checks this.
+- Geometry is written in real meters and scaled once to `LENGTH` (0.540 m). After changing the size, update `EXPECTED_SIZE` in the exporter and `Ringhoffer240Length` in `MoreScrapAssetBuilder.cs`.
+- The car follows [photos of the real 240](https://commons.wikimedia.org/wiki/Category:Tram_240_(Prague)). No drawing with dimensions was found, so the proportions are measured on a side photo and the metres are estimates.
+- No photo of 240 in Christmas decoration was found. **That look is invented**, in the style of the decorated 2172.
+- The fleet number, lining, truck, garland and wreath are Gemini images in `Art/Source/Ringhoffer240`; paint, wood and the crest come from `Art/Source/Ringhoffer2172`. The script lays them out and paints the lettering and bulbs itself.
+- Keep the empties `LightHeadlight`, `LightHeadlightTarget`, `LightSaloon` and `LightPlatform`.
+- The grip is the one of the 2172: [preview](images/ringhoffer240-grip.jpg).
+- `Create-Ringhoffer240Gong.py` synthesises its gong from partials measured on an [Edinburgh tram gong](https://freesound.org/s/448366/). No recording of a historic Prague tram was found. The other two trams keep `Ringhoffer240Bell.wav`.
+- The 240 was released without a saved look, so its item must not set `saveItemVariable`: older saves would then load wrong values. `Ringhoffer240Looks` keeps the look under a separate key in the save file.
 
 ### Ringhoffer 2172 with trailer 1419
 
@@ -79,7 +100,7 @@ The same two steps generate and export the lubricating tram. **Skip the first co
 - Keep the empties `LightHeadlight`, `LightHeadlightTarget`, `LightSaloon` and `LightCargo`. The cargo light is a work lamp behind the cab on the everyday tram and the golden glow of the skyline on the Christmas one.
 - The plugin puts both prefabs into one item and shows one of them (`MazackaProp`). The grip is the one of the 2172, held between the bogies: [preview](images/mazacka-grip.jpg).
 
-`Optimize-Models.py` uses the original files in `Art/Source` and overwrites the optimized mug and frame `.blend` files; do not run it after manual edits. `Create-Ringhoffer240.py` overwrites the tram `.blend`, FBX, atlas, and icon. For manual tram changes, use only `Export-Edited-Model.py`.
+`Optimize-Models.py` uses the original files in `Art/Source` and overwrites the optimized mug and frame `.blend` files; do not run it after manual edits. For manual tram changes, use only `Export-Edited-Model.py`.
 
 ## Mug print variants
 

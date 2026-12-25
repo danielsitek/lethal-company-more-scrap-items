@@ -1,5 +1,16 @@
 # Ověření
 
+## Ringhoffer 240: nový model, vánoční podoba a světla — 2026-12-25
+
+Ověřeno na macOS, bez Unity a bez hry:
+
+- Blender 5.3.1: `Create-Ringhoffer240.py` vytvořil vůz (2 864 trojúhelníků), výzdobu (1 112), atlasy 512 × 512 a ikony obou podob. Rozměry jsou 0,540 × 0,1276 × 0,2419 m. Běžná podoba byla porovnána s fotkami skutečného vozu; výkres s rozměry se nenašel. Vánoční podoba nemá doloženou předlohu.
+- `Export-Edited-Model.py --all --validate-only` prošel u všech sedmi modelů. Zpětný import FBX potvrdil oba meshe, počty trojúhelníků, rozměry a čtyři kotvy světel.
+- Úchop byl vykreslen v Blenderu na stejném rigu a ve stejné póze ruky jako u 2172 ([náhled](images/ringhoffer240-grip.jpg)). Měřítko ruky v první osobě a poloha kamery jsou odhad.
+- Plugin se přeložil bez chyb a varování, ale proti ručně psané náhradě MMHOOK. Unity builder prošel jen typovou kontrolou.
+- Ukládání podoby prošlo testem s náhradními třídami hry: uložení a načtení pěti vozů, starší uložená hra bez podoby, neplatný záznam a výjimka při načítání.
+- Neověřeno: sestavení v Unity (vznik `.meta` souborů, prefabu, vánočního materiálu a AssetBundle), jas světel, úchop, zvuk, ukládání a multiplayer ve hře. `release-inputs/` odpovídají předchozí verzi.
+
 ## Vánoční podoba soupravy Ringhoffer 2172 — 2026-12-25
 
 ### Ověřeno na macOS
