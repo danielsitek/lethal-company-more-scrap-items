@@ -38,7 +38,10 @@ Ověřeno na macOS, **bez Unity a bez hry**:
 
 ### Pozadí obrazu Lorda Síriuse
 
-- Obraz má nově domalované pozadí nad hlavou, rovnoměrnější světlo kolem hlavy a postavu posunutou o 30 px doleva, takže zmizely zrcadlené části nahoře a u levého okraje. Na macOS se přegenerovaly atlasy, ikona a oba soubory `.blend`. Meshe a FBX zůstaly beze změny a všech jedenáct modelů prošlo `Export-Edited-Model.py --all --validate-only`. AssetBundle s novým obrazem zatím nebyl sestaven ani vyzkoušen ve hře.
+- Na macOS se po domalování pozadí a posunu postavy o 30 px doleva přegenerovaly atlasy, ikona a oba soubory `.blend`. Meshe a FBX zůstaly beze změny a všech jedenáct modelů prošlo `Export-Edited-Model.py --all --validate-only`.
+- Na Windows sestavil `Build-Mod.ps1` v Unity 2022.3.9f1 nový AssetBundle (11 486 965 bajtů). Unity nezměnilo žádné soubory v `Assets/`. Plugin se přeložil bez chyb a varování a ZIP 0.1.0 prošel kontrolou `Validate-Release.py`.
+- V Lethal Company v81 při rozlišení 1 920 × 1 080 px bylo v ruce i po odložení vidět souvislé pozadí bez zrcadlených částí nad hlavou a u levého okraje. Inventář při obou zvednutích zobrazil ikonu `LordSiriusIcon`. Všechny čtyři kontroly `FRAME_STATE` potvrdily `valid=True` a materiál `LordSiriusVariant1`. Po obou odloženích hlásil `FRAME_FLOOR` mezeru 0,0000 m.
+- Test běžel při 2,5násobné rychlosti hry na samostatné pozici v kopii profilu `MoreScrapItems-Dev`. Po instalaci se DLL a AssetBundle ve vývojovém profilu shodovaly se ZIPem. Vývojové testy zůstaly vypnuté. Po obnovení obecných dat hry se kontrolní součty obou souborů i všech tří původních pozic shodovaly se zálohou.
 
 ## Ringhoffer 240: nový model, vánoční podoba a světla — 2026-12-25
 
