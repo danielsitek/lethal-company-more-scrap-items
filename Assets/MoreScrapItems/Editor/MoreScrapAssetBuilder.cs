@@ -20,6 +20,14 @@ public static class MoreScrapAssetBuilder
         { "Mazacka", MazackaLength }, { "MazackaChristmas", MazackaLength }
     };
 
+    // Each frame also has a <id>Placed model that shares its atlas.
+    static readonly string[] Frames = { "MoonFrame", "SiriusUpright", "LordSirius" };
+
+    // Items with interchangeable materials: Textures/<id>Variant<n>BaseColor.png, numbered from 1.
+    static readonly Dictionary<string, int> VariantCount = new Dictionary<string, int> {
+        { "QuotaMug", 6 }, { "MoonFrame", 3 }, { "SiriusUpright", 3 }, { "LordSirius", 1 }
+    };
+
     static MoreScrapAssetBuilder()
     {
         EditorApplication.delayCall += () => {
@@ -38,27 +46,32 @@ public static class MoreScrapAssetBuilder
             Directory.CreateDirectory(Root + "/Prefabs");
             AssetDatabase.Refresh();
             MakeModel("QuotaMug", 1.6f);
-            MakeModel("MoonFrame", 1.4f);
-            MakeModel("MoonFramePlaced", 1.4f, "MoonFrame");
+            foreach (var frame in Frames)
+            {
+                MakeModel(frame, 1.4f);
+                MakeModel(frame + "Placed", 1.4f, frame);
+            }
             foreach (var tram in LitTramLength) MakeModel(tram.Key, 1.0f, null, tram.Value);
             ValidateMazackaColliders();
             MakeChristmasMaterial("Ringhoffer240");
             MakeChristmasMaterial("Ringhoffer2172");
-            var mugVariants = MakeMaterialVariants("QuotaMug");
+            var variants = VariantCount.SelectMany(item => MakeMaterialVariants(item.Key, item.Value)).ToArray();
             AssetDatabase.SaveAssets();
             var itemAssets = new[] {
-                Root + "/Prefabs/QuotaMug.prefab", Root + "/Prefabs/MoonFrame.prefab",
-                Root + "/Prefabs/MoonFramePlaced.prefab",
+                Root + "/Prefabs/QuotaMug.prefab",
                 Root + "/Prefabs/Ringhoffer240.prefab", Root + "/Prefabs/Ringhoffer2172.prefab",
                 Root + "/Prefabs/Mazacka.prefab", Root + "/Prefabs/MazackaChristmas.prefab",
-                Root + "/Models/QuotaMugIcon.png", Root + "/Models/MoonFrameIcon.png",
+                Root + "/Models/QuotaMugIcon.png",
                 Root + "/Models/Ringhoffer240Icon.png", Root + "/Models/Ringhoffer2172Icon.png",
                 Root + "/Models/Ringhoffer240ChristmasIcon.png", Root + "/Materials/Ringhoffer240ChristmasAtlas.mat",
                 Root + "/Models/Ringhoffer2172ChristmasIcon.png", Root + "/Materials/Ringhoffer2172ChristmasAtlas.mat",
                 Root + "/Models/MazackaIcon.png", Root + "/Models/MazackaChristmasIcon.png", Root + "/Audio/Ringhoffer240Bell.wav",
                 Root + "/Audio/Ringhoffer240Gong.wav"
-            };
-            var paths = itemAssets.Concat(mugVariants).ToArray();
+            }.Concat(Frames.SelectMany(frame => new[] {
+                Root + "/Prefabs/" + frame + ".prefab", Root + "/Prefabs/" + frame + "Placed.prefab",
+                Root + "/Models/" + frame + "Icon.png"
+            })).ToArray();
+            var paths = itemAssets.Concat(variants).ToArray();
             var report = new List<string>();
             // Unity can silently omit a failed audio import even when StrictMode returns a bundle.
             foreach (var path in itemAssets.Where(asset => asset.EndsWith(".wav")))
@@ -92,8 +105,7 @@ public static class MoreScrapAssetBuilder
                 if (meshes.Any(m => m.sharedMesh.uv.Length != m.sharedMesh.vertexCount))
                     throw new Exception(prefab.name + ": missing texture UVs.");
                 var texture = renderers[0].sharedMaterial.GetTexture("_BaseColorMap") as Texture2D;
-                if (texture == null || texture.width != 512 || texture.height != 512 || texture.mipmapCount <= 1)
-                    throw new Exception(prefab.name + ": expected a 512x512 atlas with mipmaps.");
+                ValidateAtlas(prefab.name, texture);
                 var bounds = CombinedBounds(renderers);
                 if (LitTramLength.TryGetValue(prefab.name, out var length))
                 {
@@ -107,13 +119,12 @@ public static class MoreScrapAssetBuilder
                 }
                 report.Add($"{prefab.name} triangles={triangles} renderers={renderers.Length} materials=1 texture={texture.width}x{texture.height} format={texture.format} mipmaps={texture.mipmapCount} bounds={bounds.size:F4}");
             }
-            foreach (var path in itemAssets.Where(asset => asset.EndsWith(".mat")).Concat(mugVariants))
+            foreach (var path in itemAssets.Where(asset => asset.EndsWith(".mat")).Concat(variants))
             {
                 var material = AssetDatabase.LoadAssetAtPath<Material>(path);
                 var texture = material.GetTexture("_BaseColorMap") as Texture2D;
-                if (texture == null || texture.width != 512 || texture.height != 512 || texture.mipmapCount <= 1)
-                    throw new Exception(material.name + ": expected a 512x512 atlas with mipmaps.");
-                if (!mugVariants.Contains(path)) ValidateEmission(material);
+                ValidateAtlas(material.name, texture);
+                if (!variants.Contains(path)) ValidateEmission(material);
                 report.Add($"{material.name} texture={texture.width}x{texture.height} format={texture.format} mipmaps={texture.mipmapCount}");
             }
             Directory.CreateDirectory("Builds/MoreScrapItems");
@@ -217,12 +228,26 @@ public static class MoreScrapAssetBuilder
         ConfigureIcon(id);
     }
 
+    // Takes the name of an item or of any asset that starts with it, such as MoonFramePlaced.
+    static bool IsFrame(string name) => Frames.Any(frame => name.StartsWith(frame, StringComparison.Ordinal));
+
+    static int AtlasSize(string name) => IsFrame(name) ? 1024 : 512;
+
+    static void ValidateAtlas(string name, Texture2D texture)
+    {
+        var size = AtlasSize(name);
+        if (texture == null || texture.width != size || texture.height != size || texture.mipmapCount <= 1)
+            throw new Exception($"{name}: expected a {size}x{size} atlas with mipmaps, got " +
+                (texture == null ? "none." : $"{texture.width}x{texture.height} with {texture.mipmapCount} mip levels."));
+    }
+
     static void ValidateEmission(Material material)
     {
         var emission = material.GetTexture("_EmissiveColorMap") as Texture2D;
-        if (emission == null || emission.width != 512 || emission.height != 512 ||
+        var size = AtlasSize(material.name);
+        if (emission == null || emission.width != size || emission.height != size ||
             emission.mipmapCount <= 1 || !material.IsKeywordEnabled("_EMISSIVE_COLOR_MAP"))
-            throw new Exception(material.name + ": expected an active 512x512 emissive atlas with mipmaps.");
+            throw new Exception(material.name + $": expected an active {size}x{size} emissive atlas with mipmaps.");
     }
 
     static void ConfigureIcon(string id)
@@ -335,11 +360,18 @@ public static class MoreScrapAssetBuilder
     }
 
     // Each Textures/<modelId>Variant<n>BaseColor.png becomes a material the plugin can swap in at spawn.
-    static string[] MakeMaterialVariants(string modelId)
+    static string[] MakeMaterialVariants(string modelId, int count)
     {
+        var expected = Enumerable.Range(1, count).Select(n => $"{Root}/Textures/{modelId}Variant{n}BaseColor.png").ToArray();
+        var found = Directory.GetFiles(Root + "/Textures", modelId + "Variant*BaseColor.png")
+            .Select(path => path.Replace('\\', '/')).ToArray();
+        var missing = expected.Except(found).ToArray();
+        if (missing.Length > 0) throw new Exception($"{modelId}: missing texture variants: {string.Join(", ", missing)}.");
+        var extra = found.Except(expected).ToArray();
+        if (extra.Length > 0)
+            throw new Exception($"{modelId}: unexpected texture variants: {string.Join(", ", extra)}. Update VariantCount to use them.");
         var paths = new List<string>();
-        foreach (var texturePath in Directory.GetFiles(Root + "/Textures", modelId + "Variant*BaseColor.png")
-                     .Select(path => path.Replace('\\', '/')).OrderBy(path => path, StringComparer.Ordinal))
+        foreach (var texturePath in expected)
         {
             ConfigureAtlas(texturePath);
             var name = Path.GetFileNameWithoutExtension(texturePath).Replace("BaseColor", "");
@@ -347,7 +379,6 @@ public static class MoreScrapAssetBuilder
             CreateMaterial(name, modelId, texture);
             paths.Add(Root + "/Materials/" + name + ".mat");
         }
-        if (paths.Count == 0) throw new Exception(modelId + ": no texture variants found.");
         return paths.ToArray();
     }
 
@@ -355,19 +386,20 @@ public static class MoreScrapAssetBuilder
     {
         var textureImporter = (TextureImporter)AssetImporter.GetAtPath(texturePath);
         if (textureImporter == null) throw new Exception("Missing atlas: " + texturePath);
+        var size = AtlasSize(Path.GetFileName(texturePath));
         textureImporter.textureType = TextureImporterType.Default;
         textureImporter.sRGBTexture = true;
         textureImporter.alphaSource = TextureImporterAlphaSource.None;
         textureImporter.mipmapEnabled = true;
         textureImporter.isReadable = false;
-        textureImporter.maxTextureSize = 512;
+        textureImporter.maxTextureSize = size;
         textureImporter.wrapMode = TextureWrapMode.Clamp;
         textureImporter.filterMode = FilterMode.Bilinear;
         textureImporter.anisoLevel = 1;
         textureImporter.textureCompression = TextureImporterCompression.CompressedHQ;
         var standalone = textureImporter.GetPlatformTextureSettings("Standalone");
         standalone.overridden = true;
-        standalone.maxTextureSize = 512;
+        standalone.maxTextureSize = size;
         standalone.format = TextureImporterFormat.BC7;
         textureImporter.SetPlatformTextureSettings(standalone);
         textureImporter.SaveAndReimport();
@@ -388,7 +420,7 @@ public static class MoreScrapAssetBuilder
         material.SetTexture("_BaseColorMap", texture);
         var tram = modelId.StartsWith("Ringhoffer") || modelId.StartsWith("Mazacka");
         material.SetFloat("_Metallic", modelId == "QuotaMug" ? .12f : tram ? .08f : 0);
-        material.SetFloat("_Smoothness", modelId == "QuotaMug" ? .65f : tram ? .4f : .3f);
+        material.SetFloat("_Smoothness", modelId == "QuotaMug" ? .65f : tram ? .4f : IsFrame(modelId) ? .38f : .3f);
         material.SetFloat("_DoubleSidedEnable", 0);
         material.SetFloat("_CullMode", 2);
         material.SetFloat("_CullModeForward", 2);

@@ -2,7 +2,8 @@ using UnityEngine;
 
 namespace Dan.MoreScrapItems;
 
-// Added by the plugin at runtime; picks one material per spawned item.
+// Added by the plugin at runtime; picks one material per spawned item. It never touches the mesh, and
+// FramePresentation never touches the material, so a frame keeps its picture in both poses.
 // The choice comes from the replicated NetworkObjectId, so every client shows the same
 // variant without an RPC. Reloading a save assigns new IDs and may change the variant.
 public sealed class MaterialVariant : MonoBehaviour
