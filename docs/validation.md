@@ -2,6 +2,12 @@
 
 Each entry describes the build tested on that date. Use the [test guide](spawn-testing.md) for current checks and the [release checklist](release.md) to refresh `release-inputs/` before publishing.
 
+## More Scrap Items 0.2.0 release preparation — 2026-12-25
+
+- Two Unity 2022.3.9f1 builds produced identical AssetBundles. All five audio clips passed the bundle checks. The first ZIP check caught a README edit during packaging. The full rerun passed.
+- `Prepare-Release.ps1` built 0.2.0 against the local `MoreScrapItems-Dev` libraries without compiler warnings or errors. `Verify-ReleaseInputs.py` verified both binaries and all 410 tracked build inputs.
+- `Validate-Release.py` passed for both the Windows ZIP and the ZIP rebuilt locally with `Package-Release.py`. Both archives contained the exact DLL and AssetBundle from `release-inputs/`. No new in-game tests were run for this release build.
+
 ## Floor placement and ship inventory — 2026-12-25
 
 Tests used a local v81 LAN host, copies of `MoreScrapItems-Dev`, separate saves and a temporary test plugin at 2× speed. See the [placement and round checks](spawn-testing.md#check-placement-and-round-transitions).
