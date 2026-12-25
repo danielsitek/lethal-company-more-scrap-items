@@ -5,8 +5,8 @@
 1. Open the matching `.blend` in `Art/`. It contains the optimized mesh, the UV map, and the packed texture atlas. Keep the model's origin, scale, and axes.
 2. Keep the UV mapping when editing an atlas in `Assets/MoreScrapItems/Textures`. For textures packed in a model, save the change to both the external PNG and the packed copy. The [Christmas atlases for the 2172](#christmas-look-of-the-2172) are external PNGs only. Keep the everyday `BaseColor` and `Emissive` textures packed in `Ringhoffer2172.blend`.
 3. After manually changing a saved `.blend`, run the export command below. It keeps the edited mesh and overwrites the matching FBX in `Assets/MoreScrapItems/Models`; the existing `.meta` is left untouched. The export uses meters, forward `-Z`, and up `Y`.
-4. In Unity, rebuild the bundle and then the installation ZIP as described in the main README.
-5. In a clean development profile, check size, materials, scanning, pickup, grip, and dropping. A geometry change may require new `[Holding]` values and resting rotations.
+4. [Rebuild the Unity bundle and installation ZIP](../README.md#build-the-mod).
+5. In a clean development profile, [test spawning and grip](spawn-testing.md). Check size, materials, scanning, pickup, and floor placement. Geometry changes may require new `[Holding]` values and resting rotations.
 
 | Atlas filename prefix | Textures | Storage |
 | --- | --- | --- |
@@ -24,7 +24,9 @@ For an edited mug, run from the project root:
 
 For the trams, use `--model Ringhoffer240`, `Ringhoffer2172`, `Mazacka` or `MazackaChristmas`. The script accepts the ID of any `Art/<ID>.blend`, and `--all` exports every model in turn. Each frame `<ID>` shares its atlas with `<ID>Placed`. Use `--all --validate-only` to check the sources without writing any FBX.
 
-Keep one visible, selectable mesh per item, except for the two cars of the 2172 set and the decoration of the 240. Each mesh needs one UV map and all parts must share one material. The exporter checks these requirements, the packed and external textures, and the dimensions needed for the in-game grip. If you change the dimensions on purpose, first check the grip and collision, then use `--allow-bounds-change`. The script writes only the **FBX**. Save changed PNGs and the icon separately. After exporting, build the Unity bundle and the installation ZIP.
+Keep one visible, selectable mesh per model. The 2172 (two cars), 240 (car and decoration), and mug (body and coffee) each require two. Give each mesh one UV map and share one material across all parts.
+
+The exporter checks the meshes, packed and external textures, and grip dimensions. For intentional size changes, check grip and collision before using `--allow-bounds-change`. The exporter writes only the **FBX**. Save changed PNGs and the icon separately.
 
 The trams require a second atlas, `<ID>Emissive.png` (512 × 512, same UVs). Pack it in each tram model and keep it identical to the external PNG. The Christmas materials for the two Ringhoffers use external files only. The Unity builder connects these atlases to the tram materials. The mug prints and frame pictures use only the base color map at runtime.
 
@@ -80,7 +82,7 @@ Both looks share the model, the UV map and `Ringhoffer2172.fbx`; only the atlase
 
 - After changing the layout of the atlas, run the generator for both looks and export the FBX again. The two pairs of atlases must match the same UV map.
 - The `eave` region unrolls half of a roof edge, so a garland runs round the rounded ends without smearing. Its lowest rows belong to the trailer, the rest to the motor car.
-- The decoration follows photos of the Prague Christmas fleet. The motor car takes its garlands with red and gold baubles, the curtain of warm lights, the lit crest on the roof lamp box and the sign "Vyhlídková jízda Prahou" from cars [2210](https://dopravacek.eu/2021/11/27/i-v-letosnim-roce-vypravil-dpp-do-prazskych-ulic-flotilu-vanocnich-vozu-dohromady-je-zdobi-vice-nez-13-tisic-svetylek/) and [2272](https://mhd86.cz/2026/12/02/vanocni-flotila-dpp-je-v-provozu-do-prazskych-ulic-vyjelo-deset-vozidel-a-souprav/). Trailer 1419 itself ran decorated in December 2026 behind 2272, with cold white strings round the red panels and a warm one along the roof. The transport company leaves historic cars [without a wrap](https://www.dpp.cz/spolecnost/pro-media/tiskove-zpravy/detail/278_2826-dpp-tuto-sobotu-rozsviti-vanocni-vozy-novinkami-jsou-nazdobena-stanice-metra-krizikova-a-prani-deti-z-detskych-domovu), so the livery stays.
+- Cars [2210](https://dopravacek.eu/2021/11/27/i-v-letosnim-roce-vypravil-dpp-do-prazskych-ulic-flotilu-vanocnich-vozu-dohromady-je-zdobi-vice-nez-13-tisic-svetylek/) and [2272](https://mhd86.cz/2026/12/02/vanocni-flotila-dpp-je-v-provozu-do-prazskych-ulic-vyjelo-deset-vozidel-a-souprav/) provided references for garlands, red and gold baubles, warm lights, the illuminated roof crest, and the Prague sightseeing sign. Trailer 1419 ran behind 2272 in December 2026 with cool white lights around the red panels and warm lights along the roof. Keep the original livery on [unwrapped historic cars](https://www.dpp.cz/spolecnost/pro-media/tiskove-zpravy/detail/278_2826-dpp-tuto-sobotu-rozsviti-vanocni-vozy-novinkami-jsou-nazdobena-stanice-metra-krizikova-a-prani-deti-z-detskych-domovu).
 - No photo of 2172 with this decoration was found, and the end panel of the trailer was not visible in any. The sprigs there are estimated. The star on the roof and the window stickers are left out because the model has no surface for them.
 - The garland and the sprig are Gemini images on a magenta background, `christmas_garland.png` and `christmas_sprig.png` in `Art/Source/Ringhoffer2172`. The script paints every bulb itself.
 - The Unity builder makes `Ringhoffer2172ChristmasAtlas.mat` from the two atlases (`MakeChristmasMaterial`), and the plugin puts it on both cars (`TramSetProp`).
@@ -159,7 +161,7 @@ One script generates all six `.blend` files, the atlases and the icons. **It ove
 - To add a picture, also raise the counts in `Create-SiriusFrames.py` and in `FrameVariantCount` in `MoreScrapAssetBuilder.cs`. The plugin finds the materials by name.
 - The generator copies picture 1 to the default atlas. The Unity builder shares that texture between the default and first variant materials while both PNGs are byte-identical.
 - `MaterialVariant` picks the picture from `NetworkObjectId`, as for the mug. Frames must not set `saveItemVariable`, because `MoonFrame` was released without it.
-- Frame atlases are 1024 × 1024; all other items keep 512 × 512. Relief shading, gilding and wear are painted into the base color.
+- Paint relief shading, gilding, and wear into the base colour. Use the [texture settings](#textures) for atlas sizes.
 - The photos keep the real dog; only the surroundings were cleaned and blurred. The striped socks, the gouache and Lord Sírius were painted by an image model from photos.
 - Keep the outer size, and keep the lower side rails plain, because the thumb rests there. The poses are in `FrameGrip.cs`: [preview](images/sirius-frames-grip.jpg).
 
