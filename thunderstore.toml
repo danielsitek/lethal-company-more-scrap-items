@@ -5,7 +5,7 @@ schemaVersion = "0.0.1"
 namespace = "danielsitek"
 name = "MoreScrapItems"
 versionNumber = "0.1.0"
-description = "A QUOTA mug, a framed Sirius portrait and three Prague trams with working lights and seasonal Christmas decorations."
+description = "A QUOTA mug, three framed Sirius pictures and three Prague trams with working lights and seasonal Christmas decorations."
 websiteUrl = "https://github.com/danielsitek/lethal-company-more-scrap-items"
 containsNsfwContent = false
 

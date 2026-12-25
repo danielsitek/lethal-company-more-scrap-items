@@ -18,12 +18,11 @@ Model má mít jeden mesh pojmenovaný `CopperBell`, jednu UV mapu a jeden mater
 V `Assets/MoreScrapItems/Editor/MoreScrapAssetBuilder.cs`:
 
 - Přidej `MakeModel("CopperBell", 1.0f)`; měřítko uprav podle výsledku ve hře.
-- Do `itemAssets` vlož prefab mezi prefaby a ikonu mezi ikony.
-- Rozšiř validaci na všechny prefaby v poli `itemAssets` (aktuálně `itemAssets.Take(4)`), včetně nového předmětu.
+- Do `itemAssets` vlož prefab mezi prefaby a ikonu mezi ikony. Builder automaticky ověří všechny položky s příponou `.prefab`.
 
 ## 3. Zaregistruj předmět
 
-V `src/MoreScrapItems/Plugin.cs` přidej v `Awake` četnost a volání `Register` s unikátním `itemId`, názvem, cenou a váhou. V `Register` nastav vlastní úchop, polohu po odložení a další vlastnosti; současný kód jinak novému ID přidělí některé hodnoty rámečku. Pro jiný vzhled po odložení doplň variantu podle `MoonFrame`.
+V `src/MoreScrapItems/Plugin.cs` přidej v `Awake` četnost a volání `Register` s unikátním `itemId`, názvem, cenou a váhou. V `Register` nastav vlastní úchop, polohu po odložení a další vlastnosti; bez polohy v ruce plugin u nového ID skončí chybou. Pro jiný vzhled po odložení doplň variantu podle `MoonFrame`.
 
 ## 4. Sestav a ověř
 
@@ -33,4 +32,4 @@ V `src/MoreScrapItems/Plugin.cs` přidej v `Awake` četnost a volání `Register
 
 Podrobnosti jsou v [postupu pro assety](asset-workflow.md). V multiplayeru musí mít všichni stejnou verzi DLL i AssetBundle.
 
-Pro veřejné vydání po testu spusť `./scripts/Prepare-Release.ps1 -Version X.Y.Z`, commitni změny včetně `release-inputs/` a odešli tag `vX.Y.Z`. Celý postup je v [README projektu](../README.md#publikování-na-thunderstore).
+Pro veřejné vydání po testu spusť `./scripts/Prepare-Release.ps1 -Version X.Y.Z`, commitni změny včetně `release-inputs/` a odešli tag `vX.Y.Z`. Celý postup je v [návodu k vydání](release.md).

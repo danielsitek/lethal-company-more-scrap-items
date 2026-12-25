@@ -1,4 +1,6 @@
-"""Run with Blender --background --python scripts/Optimize-Models.py -- --project-root PATH.
+"""Optimize the QUOTA mug. The Sirius frames come from Create-SiriusFrames.py.
+
+Run with Blender --background --python scripts/Optimize-Models.py -- --project-root PATH.
 
 High detail sources are kept in Art/Source. Exports keep the original axes and bounds.
 """
@@ -28,6 +30,7 @@ palette = {
  'Snow': (.68,.79,.73), 'FrameBacking': (.12,.09,.058),
  'WalnutJoint': (.065,.025,.009)
 }
+# The mug UVs depend on the number and order of the swatches, so the old frame colours stay.
 swatches = list(palette)
 atlas_size = 512
 
@@ -103,24 +106,6 @@ def render_atlas(name, objects, extent):
   o.data.materials.clear()
   for mat in mats: o.data.materials.append(mat)
  image = bpy.data.images.load(str(path), check_existing=False)
- if name == 'MoonFrame':
-  portrait_path = root / 'Art/Source/SiriusPortrait.png'
-  portrait = bpy.data.images.load(str(portrait_path), check_existing=False)
-  if tuple(portrait.size) != (366, 254):
-   raise RuntimeError(f'Expected 366x254 Sirius portrait: {portrait_path}')
-  pixels = list(image.pixels)
-  source = list(portrait.pixels)
-  for y in range(254):
-   atlas_y = 512 - 129 - 254 + y
-   for x in range(366):
-    dst = (atlas_y * 512 + 73 + x) * 4
-    src = (y * 366 + x) * 4
-    pixels[dst:dst+4] = source[src:src+4]
-  image.pixels[:] = pixels
-  image.filepath_raw = str(path)
-  image.file_format = 'PNG'
-  image.save()
-  bpy.data.images.remove(portrait)
  atlas_data = path.read_bytes()
  image.pack(data=atlas_data, data_len=len(atlas_data))
  image.filepath = '//../Assets/MoreScrapItems/Textures/' + path.name
@@ -141,11 +126,6 @@ def uv_color(mesh, polygon, key):
  u = (swatches.index(key) + .5) / len(swatches)
  for loop in polygon.loop_indices: mesh.uv_layers.active.data[loop].uv = (u,.025)
 
-def uv_project(obj, polygon, extent):
- for loop in polygon.loop_indices:
-  v = obj.matrix_world @ obj.data.vertices[obj.data.loops[loop].vertex_index].co
-  obj.data.uv_layers.active.data[loop].uv = (v.x/extent+.5,v.z/extent+.5)
-
 def export(name, objects, material, original_bounds):
  for o in objects:
   o.data.materials.clear()
@@ -165,8 +145,8 @@ def export(name, objects, material, original_bounds):
  obj.data.calc_loop_triangles()
  low, high = bounds(obj)
  # The existing held poses rely on these extents. Fail before publishing a mismatched model.
- tolerance = .002 if name == 'MoonFrame' else .0001
- if original_bounds is not None and (max(abs(low[i]-original_bounds[0][i]) for i in range(3)) > tolerance or max(abs(high[i]-original_bounds[1][i]) for i in range(3)) > tolerance):
+ tolerance = .0001
+ if (max(abs(low[i]-original_bounds[0][i]) for i in range(3)) > tolerance or max(abs(high[i]-original_bounds[1][i]) for i in range(3)) > tolerance):
   raise RuntimeError(f'{name}: bounds changed: {tuple(low)}, {tuple(high)}')
  return {'triangles':len(obj.data.loop_triangles),'objects':1,'materials':1,'texture':f'{atlas_size}x{atlas_size}','bounds':[list(low),list(high)]}
 
@@ -254,85 +234,9 @@ def mug():
  bpy.data.objects.remove(background,do_unlink=True)
  return export(name,[low_body,handle],material,original_bounds)
 
-def box(name, lo, hi, color, material):
- bpy.ops.mesh.primitive_cube_add(size=1,location=(lo+hi)/2)
- obj=bpy.context.object;obj.name=name;obj.dimensions=hi-lo
- bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
- while obj.data.uv_layers:obj.data.uv_layers.remove(obj.data.uv_layers[0])
- obj.data.uv_layers.new(name='UVMap');obj.data.materials.append(material)
- for p in obj.data.polygons:uv_color(obj.data,p,color)
- return obj
-
-def frame_mesh(material):
- # Continuous square-edged border. Rail joints are pixels, not separate overlapping rails.
- outer=[(-.186,-.14),(.186,-.14),(.186,.14),(-.186,.14)]
- inner=[(-.158,-.112),(.158,-.112),(.158,.112),(-.158,.112)]
- vertices=[(x,-.0155,z) for x,z in outer]+[(x,-.0155,z) for x,z in inner]+[(x,-.0095,z) for x,z in inner]+[(x,.0155,z) for x,z in outer]
- faces=[]
- for i in range(4):
-  j=(i+1)%4
-  faces.append((i,j,4+j,4+i))
- for i in range(4):
-  j=(i+1)%4
-  faces.append((4+i,4+j,8+j,8+i))
- faces.append((8,9,10,11))
- faces.append((15,14,13,12))
- for i in range(4):
-  j=(i+1)%4
-  faces.append((i,12+i,12+j,j))
- mesh=bpy.data.meshes.new('ContinuousFrame');mesh.from_pydata(vertices,[],faces);mesh.update()
- mesh.uv_layers.new(name='UVMap');mesh.materials.append(material)
- obj=bpy.data.objects.new('ContinuousFrame',mesh);bpy.context.collection.objects.link(obj)
- for p in mesh.polygons:
-  if p.index<4 or p.index==8:uv_project(obj,p,.4)
-  else:uv_color(mesh,p,'FrameBacking' if p.index==9 else 'WalnutWood')
- select([obj]);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.normals_make_consistent(inside=False);bpy.ops.object.mode_set(mode='OBJECT')
- return obj
-
-def frame():
- name='MoonFrame'
- bpy.ops.wm.open_mainfile(filepath=str(root/'Art/Source'/f'{name}.blend'))
- originals=[o for o in bpy.context.scene.objects if o.type=='MESH']
- original_bounds=scene_bounds(originals)
- wood=bpy.data.materials.new('WalnutWood');joint=bpy.data.materials.new('WalnutJoint')
- helpers=[quad('SquareCornerBake',[(-.186,.04,-.14),(.186,.04,-.14),(.186,.04,.14),(-.186,.04,.14)],wood)]
- for sx in (-1,1):
-  for sz in (-1,1):
-   a=Vector((sx*.158,-.022,sz*.112));b=Vector((sx*.186,-.022,sz*.14))
-   perpendicular=Vector((-(b-a).z,0,(b-a).x)).normalized()*.00045
-   helpers.append(quad('BakedMitreJoint',[a-perpendicular,b-perpendicular,b+perpendicular,a+perpendicular],joint))
- image=render_atlas(name,originals+helpers,.4)
- material=atlas_material(name,image)
- for o in originals+helpers:bpy.data.objects.remove(o,do_unlink=True)
- body=frame_mesh(material)
- folded=box('FoldedStand',Vector((-.027,.016,-.135)),Vector((.027,.03,.055)),'WalnutWood',material)
- held=export(name,[body,folded],material,original_bounds)
- # Make a second native mesh with the same atlas and origin; both feet meet z=-0.14.
- held_obj=bpy.context.object
- bpy.data.objects.remove(held_obj,do_unlink=True)
- body=frame_mesh(material)
- tilt=Matrix.Rotation(math.radians(-15),4,'X')
- for v in body.data.vertices:v.co=tilt@v.co
- body.data.update()
- dz=-.14-bounds(body)[0].z
- for v in body.data.vertices:v.co.z+=dz
- hinge=tilt@Vector((0,.023,.055));hinge.z+=dz
- height=hinge.z+.14
- reach=math.sqrt(.19**2-height**2)
- foot=Vector((0,hinge.y+reach,-.14))
- vertices=[]
- for center in (foot,hinge):
-  vertices.extend([(center.x+x,center.y+y,center.z) for x,y in [(-.027,-.007),(.027,-.007),(.027,.007),(-.027,.007)]])
- faces=[(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]
- mesh=bpy.data.meshes.new('OpenKickstand');mesh.from_pydata(vertices,[],faces);mesh.update();mesh.uv_layers.new(name='UVMap');mesh.materials.append(material)
- stand=bpy.data.objects.new('OpenKickstand',mesh);bpy.context.collection.objects.link(stand)
- for p in mesh.polygons:uv_color(mesh,p,'WalnutWood')
- placed=export('MoonFramePlaced',[body,stand],material,None)
- placed['backward_tilt_degrees']=15
- placed['floor_z']=-.14
- return held,placed
-
-report={'QuotaMug':mug()}
-report['MoonFrame'],report['MoonFramePlaced']=frame()
-(root/'Art/optimization-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+report_path=root/'Art/optimization-report.json'
+# The same file holds the entries of the frames.
+report=json.loads(report_path.read_text(encoding='utf-8')) if report_path.is_file() else {}
+report['QuotaMug']=mug()
+report_path.write_text(json.dumps(report,indent=2),encoding='utf-8')
 print('OPTIMIZATION_COMPLETE',json.dumps(report))

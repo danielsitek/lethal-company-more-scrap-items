@@ -3,28 +3,22 @@ using UnityEngine;
 
 namespace Dan.MoreScrapItems;
 
-// Cradles a tram from below: fingers behind it, thumb on the near side. The game has no such
-// grab animation, so this turns the wrist and fingers after the normal one-handed pose is evaluated.
+// Fits the hand to the item it holds. The game has no such grab animations, so this turns the
+// wrist and fingers after the normal one-handed pose is evaluated.
 // Works on both player rigs: the hand is the parent of the anchor that carries the item.
 public sealed class HandGrip : MonoBehaviour
 {
-    public static readonly Vector3 DefaultHandRotation = new(-38, -77.5f, 42.1f);
-    // Live settings, shared by all copies of the item.
-    public static Vector3 HandRotation = DefaultHandRotation;
-    public static Vector3 FingerCurl = Vector3.zero;    // extra degrees: thumb, knuckles, fingertips
-
     private const float BlendTime = .15f;
-    private static readonly string[] BoneNames =
+    internal static readonly string[] BoneNames =
     {
         "finger1.R", "finger1.R/finger1.R.001", "finger2.R", "finger2.R/finger2.R.001", "finger3.R",
         "finger3.R/finger3.R.001", "finger4.R", "finger4.R/finger4.R.001", "finger5.R", "finger5.R/finger5.R.001"
     };
-    private static readonly Vector3[] Pose =
-    {
-        new(30.7f, 99.3f, -74.6f), new(3.2f, -4.1f, 1.9f), new(13.1f, 90, -22.1f), new(-8.9f, -.9f, -54.4f), new(5.7f, 90, -22.1f),
-        new(-6.3f, 0, -54.4f), new(-.3f, 90, -22.1f), new(-8.6f, .5f, -54.4f), new(-1.9f, 90, -22.1f), new(-12.9f, 2.7f, -54.4f)
-    };
     private static bool warned;
+
+    // Unity does not clone a profile with the network prefab, so each copy looks it up by item ID.
+    [SerializeField] private string itemId = "";
+    private GripProfile? profile;
 
     // The hand first, then the fingers.
     private readonly Transform?[] bones = new Transform?[BoneNames.Length + 1];
@@ -38,6 +32,8 @@ public sealed class HandGrip : MonoBehaviour
     private Vector3 armRest, armWritten;
 
     public bool Active => posed[1];
+
+    public void Configure(string id) => itemId = id;
 
     public void Refresh(GrabbableObject item)
     {
@@ -58,30 +54,34 @@ public sealed class HandGrip : MonoBehaviour
             Attach(target);
         }
         var player = holder;
+        profile ??= GripProfile.For(itemId);
         // Ladders, levers and terminals animate the arm themselves.
         bool busy = player.inSpecialInteractAnimation || player.isClimbingLadder;
         handWeight = Mathf.MoveTowards(handWeight, busy ? 0 : 1, Time.deltaTime / BlendTime);
         // Only the first-person arms sit this close to the camera. Move the entire
-        // right arm with the grip to keep the coupler visible below the motor car; all trams share the pose.
+        // right arm with the grip to bring the item into view.
         if (anchor == player.localItemHolder && bones[0] != null)
         {
             var arm = bones[0]!.parent.parent;
             if (upperArm == null || !arm.localPosition.Equals(armWritten)) armRest = arm.localPosition;
             upperArm = arm;
-            var offset = player.gameplayCamera.transform.TransformDirection(0, .12f, .14f);
+            var offset = player.gameplayCamera.transform.TransformDirection(profile.ArmOffset);
             arm.localPosition = armRest + arm.parent.InverseTransformVector(offset) * handWeight;
             armWritten = arm.localPosition;
         }
-        Apply(0, null, handWeight);
-        for (int i = 0; i < Pose.Length; i++) Apply(i + 1, FingerRotation(i), handWeight);
+        // The two rigs roll the wrist differently, so an item can ask for its own rotation in third person.
+        var handRotation = anchor == player.localItemHolder
+            ? profile.HandRotation : profile.ThirdPersonHandRotation ?? profile.HandRotation;
+        Apply(0, Quaternion.Euler(handRotation), true, handWeight);
+        for (int i = 0; i < BoneNames.Length; i++) Apply(i + 1, FingerRotation(profile, i), false, handWeight);
     }
 
-    private static Quaternion FingerRotation(int index)
+    private static Quaternion FingerRotation(GripProfile grip, int index)
     {
-        var rotation = Quaternion.Euler(Pose[index]);
+        var rotation = Quaternion.Euler(grip.Fingers[index]);
         if (index == 0) return rotation;
-        if (index == 1) return Quaternion.AngleAxis(-FingerCurl.x, Vector3.right) * rotation;
-        return rotation * Quaternion.Euler(0, 0, index % 2 == 0 ? -FingerCurl.y : -FingerCurl.z);
+        if (index == 1) return Quaternion.AngleAxis(-grip.FingerCurl.x, Vector3.right) * rotation;
+        return rotation * Quaternion.Euler(0, 0, index % 2 == 0 ? -grip.FingerCurl.y : -grip.FingerCurl.z);
     }
 
     private void Attach(Transform itemAnchor)
@@ -92,17 +92,17 @@ public sealed class HandGrip : MonoBehaviour
         for (int i = 0; i < BoneNames.Length; i++) bones[i + 1] = hand == null ? null : hand.Find(BoneNames[i]);
         if (System.Array.TrueForAll(bones, bone => bone != null)) return;
         System.Array.Clear(bones, 0, bones.Length);
-        if (!warned) Debug.LogWarning("More Scrap Items: unknown hand rig, so the hand holding a tram cannot be posed and the tram may sit wrongly in it.");
+        if (!warned) Debug.LogWarning("More Scrap Items: unknown hand rig, so the hand cannot be posed and the held item may sit wrongly in it.");
         warned = true;
     }
 
-    private void Apply(int index, Quaternion? pose, float weight)
+    private void Apply(int index, Quaternion pose, bool additive, float weight)
     {
         var bone = bones[index];
         if (bone == null) return;
         // An animator that skipped this frame leaves the last written pose in place; do not add to it.
         if (!posed[index] || !bone.localRotation.Equals(written[index])) animated[index] = bone.localRotation;
-        var target = pose ?? animated[index] * Quaternion.Euler(HandRotation);
+        var target = additive ? animated[index] * pose : pose;
         bone.localRotation = Quaternion.Slerp(animated[index], target, weight);
         written[index] = bone.localRotation;
         posed[index] = true;

@@ -33,6 +33,12 @@ report = json.loads(report_path.read_text(encoding='utf-8')) if report_path.is_f
 # Generated models without an optimization-report entry: expected size in metres (x, y, z; None = unchecked).
 EXPECTED_SIZE = {'Ringhoffer240': (.540, .1276, .2419), 'Ringhoffer2172': (1.094, .1148, .2273),
                  'Mazacka': (.6242, .1203, .2019), 'MazackaChristmas': (.6242, .1203, .2019)}
+# Sirius frames use a 1024 px atlas, everything else 512. Both poses share the atlas <Id>BaseColor.png.
+FRAME_BOUNDS = {   # contract of the grip and the collider: (min, max) in metres; the open stand sets the depth of the placed pose
+    'MoonFrame': ((-.186, -.0165, -.140), (.186, .030, .140)),
+    'SiriusUpright': ((-.145, -.0165, -.186), (.145, .030, .186)),
+    'LordSirius': ((-.145, -.0165, -.190), (.145, .030, .190)),
+}
 # Z-up trams built like Ringhoffer240 keep the axis conversion on the FBX root instead of baking it.
 UNBAKED_AXIS_MODELS = {'Ringhoffer240', 'Ringhoffer2172', 'Mazacka', 'MazackaChristmas'}
 # Models made of several rigid meshes; every other model has exactly one, named after the item.
@@ -91,7 +97,10 @@ def check_and_export(name):
         raise RuntimeError(f'{name}: expected a node-based material with one packed atlas.')
     images = [node.image for node in material.node_tree.nodes
               if node.type == 'TEX_IMAGE' and node.image]
-    expected_texture_id = 'MoonFrame' if name == 'MoonFramePlaced' else name
+    frame = name.removesuffix('Placed')
+    is_frame = frame in FRAME_BOUNDS
+    expected_texture_id = frame if is_frame else name
+    atlas_size = 1024 if is_frame else 512
     base_texture = (textures_dir / f'{expected_texture_id}BaseColor.png').resolve()
     emissive_texture = (textures_dir / f'{expected_texture_id}Emissive.png').resolve()
     allowed = {base_texture, emissive_texture}
@@ -106,8 +115,8 @@ def check_and_export(name):
         if (not texture.is_file() or
                 hashlib.sha256(image.packed_file.data).digest() != hashlib.sha256(texture.read_bytes()).digest()):
             raise RuntimeError(f'{name}: packed and external atlas differ; save both as {texture} before exporting.')
-        if tuple(image.size) != (512, 512):
-            raise RuntimeError(f'{name}: expected a 512x512 atlas, got {tuple(image.size)}.')
+        if tuple(image.size) != (atlas_size, atlas_size):
+            raise RuntimeError(f'{name}: expected a {atlas_size}x{atlas_size} atlas, got {tuple(image.size)}.')
 
     anchors = {a.name: a for a in bpy.context.scene.objects if a.type == 'EMPTY' and (a.name.startswith('Light') or a.name in required_anchors)}
     if required_anchors:
@@ -133,6 +142,13 @@ def check_and_export(name):
         if any(min(v[i] for v in car) > low[i] + .001 or max(v[i] for v in car) < high[i] - .001 for i in range(3)):
             raise RuntimeError(f'{name}: the decoration must stay inside the bounds of the car.')
     if not args.allow_bounds_change:
+        if is_frame:
+            contract_low, contract_high = FRAME_BOUNDS[frame]
+            # Both poses keep the width and stand on the same floor line; the tilt only lowers the top.
+            axes = (0,) if name != frame else (0, 1, 2)
+            if (any(abs(low[i]-contract_low[i]) > .002 or abs(high[i]-contract_high[i]) > .002 for i in axes)
+                    or abs(low.z-contract_low[2]) > .0005 or high.z > contract_high[2] + .0005):
+                raise RuntimeError(f'{name}: expected the bounds {FRAME_BOUNDS[frame]}, got {tuple(low)}, {tuple(high)}.')
         if name in report:
             previous = report[name]['bounds']
             if any(abs(low[i]-previous[0][i]) > .002 or abs(high[i]-previous[1][i]) > .002

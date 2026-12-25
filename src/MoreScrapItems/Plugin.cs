@@ -36,7 +36,7 @@ public sealed class Plugin : BaseUnityPlugin
         holdingTestItem = Config.Bind("Development", "HoldingTestItem", "", "Optional item ID to limit the holding test to one item.");
         var mugRarity = Config.Bind("Spawn", "QuotaMugRarity", 25,
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
-        var frameRarity = Config.Bind("Spawn", "MoonFrameRarity", 18,
+        var frameRarity = Config.Bind("Spawn", "MoonFrameRarity", 30,
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
         var tramRarity = Config.Bind("Spawn", "Ringhoffer240Rarity", 12,
             new ConfigDescription("Relative spawn weight on all moons, both looks together. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
@@ -44,6 +44,10 @@ public sealed class Plugin : BaseUnityPlugin
             new ConfigDescription("Relative spawn weight on all moons, both looks together. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
         var mazackaRarity = Config.Bind("Spawn", "MazackaRarity", 12,
             new ConfigDescription("Relative spawn weight on all moons, both looks together. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
+        var uprightRarity = Config.Bind("Spawn", "SiriusUprightRarity", 25,
+            new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
+        var lordRarity = Config.Bind("Spawn", "LordSiriusRarity", 15,
+            new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
         var tramSeason = BindSeason("Ringhoffer240", "Ringhoffer 240 tram", "the everyday one");
         var tramSetSeason = BindSeason("Ringhoffer2172", "Ringhoffer 2172 tram", "the everyday one");
         var mazackaSeason = BindSeason("Mazacka", "Mazacka", "the orange one");
@@ -53,7 +57,7 @@ public sealed class Plugin : BaseUnityPlugin
             "Mazacka" => mazackaSeason(),
             _ => false
         };
-        handRotation = Config.Bind("Holding", "Ringhoffer2172HandRotation", HandGrip.DefaultHandRotation, "Wrist rotation added to the game's one-handed pose, in degrees. Also used by the other trams.");
+        handRotation = Config.Bind("Holding", "Ringhoffer2172HandRotation", GripProfile.Tram.HandRotation, "Wrist rotation added to the game's one-handed pose, in degrees. Also used by the other trams.");
         fingerCurl = Config.Bind("Holding", "Ringhoffer2172FingerCurl", Vector3.zero, "Extra finger curl in degrees: thumb, knuckles, fingertips. Positive closes the hand. Also used by the other trams.");
         ApplyGripSettings();
         var bundlePath = Path.Combine(Path.GetDirectoryName(Info.Location)!, "morescrapassets");
@@ -65,7 +69,10 @@ public sealed class Plugin : BaseUnityPlugin
         Register("Ringhoffer2172", "Ringhoffer 2172 tram", 71004, 110, 220, 1.08f, tramSetRarity.Value);
         // Ship saves refer to items by their position in the game's list, so new items go last.
         Register("Mazacka", "Mazacka tram", 71005, 110, 220, 1.08f, mazackaRarity.Value);
-        Logger.LogInfo($"More Scrap Items {Version}: Quota mug, Sírius frame, Ringhoffer 240 tram, Ringhoffer 2172 tram and Mazacka tram registered.");
+        Register("SiriusUpright", "Sírius portrait", 71006, 90, 180, 1.06f, uprightRarity.Value);
+        Register("LordSirius", "Lord Sírius", 71007, 220, 400, 1.06f, lordRarity.Value);
+        On.StartOfRound.SyncShipUnlockablesClientRpc += ShipScrapValues.Sync;
+        Logger.LogInfo($"More Scrap Items {Version} registered: {string.Join(", ", registered.Select(item => item.itemName))}.");
         if (testSpawn.Value) On.StartOfRound.Start += StartRoundForTesting;
     }
 
@@ -90,8 +97,8 @@ public sealed class Plugin : BaseUnityPlugin
 
     private void ApplyGripSettings()
     {
-        HandGrip.HandRotation = handRotation!.Value;
-        HandGrip.FingerCurl = fingerCurl!.Value;
+        GripProfile.Tram.HandRotation = handRotation!.Value;
+        GripProfile.Tram.FingerCurl = fingerCurl!.Value;
     }
 
     private void Register(string id, string title, int itemId, int min, int max, float weight, int rarity)
@@ -131,19 +138,20 @@ public sealed class Plugin : BaseUnityPlugin
         item.grabSFX = sound; item.dropSFX = sound; item.pocketSFX = sound;
         item.restingRotation = Vector3.zero;
         item.verticalOffset = collider.size.y / 2;
-        item.positionOffset = id switch {
+        FrameGrip.Poses.TryGetValue(id, out var frameGrip);
+        item.positionOffset = frameGrip?.ItemPosition ?? id switch {
             "QuotaMug" => new Vector3(.015f,.22f,-.02f),
             "Ringhoffer240" => new Vector3(.003f,.054f,.022f),
             "Ringhoffer2172" => new Vector3(-.278f,.052f,.034f),
             "Mazacka" => new Vector3(-.02f,.054f,.023f),
-            _ => new Vector3(.18f,.24f,0)
+            _ => throw new ArgumentException("No hand position for " + id)
         };
         // The game's hand anchor has a quarter-turn roll: compensate so each model stays upright.
         // The 2172 is cradled in a turned hand (HandGrip), nose up, so that its trailer hangs clear of the arm.
         // The single cars sit in the same grip, held by the middle.
-        item.rotationOffset = IsTram(id) ? new Vector3(51.2f,-178.1f,-.4f) : new Vector3(0,180,90);
-        // Both Ringhoffers use new keys: values saved for their earlier level grip do not fit the turned hand.
-        var pose = id is "Ringhoffer240" or "Ringhoffer2172" ? id + "Grip" : id;
+        item.rotationOffset = frameGrip?.ItemRotation ?? (IsTram(id) ? new Vector3(51.2f,-178.1f,-.4f) : new Vector3(0,180,90));
+        // Both Ringhoffers and the frames use new keys: values saved for their earlier grip do not fit the turned hand.
+        var pose = id is "Ringhoffer240" or "Ringhoffer2172" || IsFrame(id) ? id + "Grip" : id;
         var position = Config.Bind("Holding", pose + "Position", item.positionOffset, "Position relative to the game's hand anchor, in metres.");
         var rotation = Config.Bind("Holding", pose + "Rotation", item.rotationOffset, "Rotation relative to the game's hand anchor, in degrees.");
         poses[id] = (position, rotation);
@@ -164,7 +172,7 @@ public sealed class Plugin : BaseUnityPlugin
             "Ringhoffer240" => prefab.AddComponent<Ringhoffer240Prop>(),
             "Ringhoffer2172" => prefab.AddComponent<TramSetProp>(),
             "Mazacka" => prefab.AddComponent<MazackaProp>(),
-            _ => prefab.AddComponent<PhysicsProp>()
+            _ => IsFrame(id) ? prefab.AddComponent<FrameProp>() : prefab.AddComponent<PhysicsProp>()
         };
         // Multi-part models name the main mesh after the item.
         var mainRenderer = renderers.FirstOrDefault(renderer => renderer.name == id) ?? renderers[0];
@@ -179,11 +187,11 @@ public sealed class Plugin : BaseUnityPlugin
         var scan = scanner.AddComponent<ScanNodeProperties>();
         scan.headerText = title; scan.subText = "Value: $0"; scan.nodeType = 2;
         scan.maxRange = 13; scan.minRange = 1; scan.requiresLineOfSight = true;
-        if (id == "QuotaMug")
+        if (id == "QuotaMug" || IsFrame(id))
             prefab.AddComponent<MaterialVariant>().Configure(prop, renderers[0], LoadMaterialVariants(id));
         if (prop is SeasonalTramProp)
         {
-            // Keeps the look across saves. Items already released without it (mug, frame, Ringhoffer 240) must
+            // Keeps the look across saves. Items already released without it (mug, landscape frame, Ringhoffer 240) must
             // not start using it: the game stores the values in one list without IDs, so saves would shift.
             if (prop is Ringhoffer240Prop) Ringhoffer240Looks.Track(item, Logger.LogError);
             else item.saveItemVariable = true;
@@ -191,7 +199,7 @@ public sealed class Plugin : BaseUnityPlugin
             if (item.itemIcon == null || christmasIcon == null) throw new InvalidOperationException($"Missing {id} icons; update DLL and asset bundle together.");
             var christmasTitle = "Christmas " + title;
             var lights = prefab.GetComponentsInChildren<Light>(true);
-            var grip = prefab.AddComponent<HandGrip>();
+            var grip = AddGrip(prefab, id);
             if (prop is Ringhoffer240Prop car)
                 car.Configure(mainRenderer, renderers.First(renderer => renderer.name == id + "Decoration"),
                     LoadChristmasMaterial(id), christmasIcon, christmasTitle, lights, grip);
@@ -202,15 +210,17 @@ public sealed class Plugin : BaseUnityPlugin
                     new[] { mainRenderer, renderers.First(renderer => renderer.name == id + ChristmasSuffix) },
                     christmasIcon, christmasTitle, lights, grip);
         }
-        if (id == "MoonFrame")
+        if (IsFrame(id))
         {
-            var placed = assets.LoadAsset<GameObject>("Assets/MoreScrapItems/Prefabs/MoonFramePlaced.prefab");
-            if (placed == null) throw new InvalidOperationException("Missing placed frame model; update DLL and asset bundle together.");
+            var placed = assets.LoadAsset<GameObject>($"Assets/MoreScrapItems/Prefabs/{id}Placed.prefab");
+            if (placed == null) throw new InvalidOperationException($"Missing placed model of {id}; update DLL and asset bundle together.");
             var placedBox = placed.GetComponent<BoxCollider>();
             // The game raises a discarded prop by about 4 cm after applying verticalOffset.
-            item.verticalOffset = placedBox.size.y / 2 - placedBox.center.y - .04f;
+            // Leave 0.1 mm clearance for the final rotation of the placed frame in v81.
+            item.verticalOffset = placedBox.size.y / 2 - placedBox.center.y - .04f + .0001f;
             prefab.AddComponent<FramePresentation>().Configure(prop, visual.GetComponentInChildren<MeshFilter>(),
                 model, placed, collider, scanCollider);
+            ((FrameProp)prop).Configure(AddGrip(prefab, id));
         }
         Utilities.FixMixerGroups(prefab);
         Items.RegisterScrap(item, rarity, Levels.LevelTypes.All);
@@ -219,6 +229,15 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     private static bool IsTram(string id) => id is "Ringhoffer240" or "Ringhoffer2172" or "Mazacka";
+
+    private static bool IsFrame(string id) => FrameGrip.Poses.ContainsKey(id);
+
+    private static HandGrip AddGrip(GameObject prefab, string id)
+    {
+        var grip = prefab.AddComponent<HandGrip>();
+        grip.Configure(id);
+        return grip;
+    }
 
     // The Christmas look is a second model in the same prefab. Both have the same outline, so the
     // collider and scan box of the everyday one fit either; it stays hidden until the look is known.
@@ -291,12 +310,14 @@ public sealed class Plugin : BaseUnityPlugin
             tests.Add((item, seasonal ? SeasonalTramProp.Look.Normal : SeasonalTramProp.Look.None));
             if (seasonal) tests.Add((item, SeasonalTramProp.Look.Christmas));
         }
+        // 40 cm apart, or closer when there are many, so that the row still fits in the ship.
+        var spacing = Mathf.Min(.4f, 2.8f / (tests.Count - 1));
         for (int index = 0; index < tests.Count; index++)
         {
             var (item, look) = tests[index];
             var player = playerController.transform;
             // Items spawn unrotated and the trams are long in world X, so the row runs along world Z.
-            var rowOffset = (index - (tests.Count - 1) * .5f) * .4f;
+            var rowOffset = (index - (tests.Count - 1) * .5f) * spacing;
             var instance = Instantiate(item.spawnPrefab, player.position + player.forward * 1.5f + Vector3.forward * rowOffset + Vector3.up, Quaternion.identity);
             var prop = instance.GetComponent<PhysicsProp>();
             (prop as SeasonalTramProp)?.ForceLook(look);
@@ -305,6 +326,7 @@ public sealed class Plugin : BaseUnityPlugin
             spawned.Add((prop, look));
             Logger.LogInfo("TEST_SPAWN_COMPLETE " + TitleOf(prop));
         }
+        yield return null;      // let MaterialVariant pick; a fixed update can come before the first Update
         yield return new WaitForFixedUpdate();
         var discoverable = UnityEngine.Object.FindObjectsByType<GrabbableObject>(FindObjectsSortMode.None);
         foreach (var (prop, requestedLook) in spawned)
@@ -321,6 +343,7 @@ public sealed class Plugin : BaseUnityPlugin
                 Logger.LogError($"Invalid or unreachable scan node for {expectedTitle}.");
             else
                 Logger.LogInfo($"TEST_SCAN_NODE {node.headerText}: {node.subText}");
+            LogFrameVariant(prop);
         }
         if (!testHolding!.Value) yield break;
         yield return new WaitForSeconds(6);
@@ -385,7 +408,7 @@ public sealed class Plugin : BaseUnityPlugin
                 Physics.SyncTransforms();
                 beginGrab.Invoke(playerController, null);
                 yield return new WaitForSeconds(2);
-                Logger.LogInfo($"REGRAB_TEST Moon frame: held={prop.isHeld && playerController.currentlyHeldObjectServer == prop}");
+                Logger.LogInfo($"REGRAB_TEST {TitleOf(prop)}: held={prop.isHeld && playerController.currentlyHeldObjectServer == prop}");
                 LogFrameState(prop, "held");
                 yield return new WaitForSeconds(8);
                 playerController.DiscardHeldObject();
@@ -407,20 +430,41 @@ public sealed class Plugin : BaseUnityPlugin
             .Any(hit => hit.collider == collider && hit.transform.GetComponent<ScanNodeProperties>() == node);
     }
 
+    // The same picture must survive both mesh changes and a second pickup.
+    private void LogFrameVariant(PhysicsProp prop)
+    {
+        if (prop.GetComponent<FramePresentation>() == null) return;
+        var material = prop.mainObjectRenderer.sharedMaterial;
+        bool valid = ShowsVariant(prop);
+        Logger.LogInfo($"TEST_FRAME_VARIANT {TitleOf(prop)}: material={material?.name}; networkId={prop.NetworkObjectId}; valid={valid}");
+        if (!valid) Logger.LogError($"{TitleOf(prop)} does not show the picture selected for its network ID.");
+    }
+
+    private static bool ShowsVariant(PhysicsProp prop)
+    {
+        var renderer = prop.mainObjectRenderer;
+        return renderer.enabled && renderer.gameObject.activeInHierarchy && renderer.sharedMaterial != null
+            && prop.TryGetComponent<MaterialVariant>(out var variant) && renderer.sharedMaterial == variant.ExpectedMaterial;
+    }
+
     private void LogFrameState(PhysicsProp prop, string expected)
     {
         var frame = prop.GetComponent<FramePresentation>();
         if (frame == null) return;
         var mesh = prop.GetComponentInChildren<MeshFilter>().sharedMesh;
-        bool valid = frame.ShowingHeld == (expected == "held");
-        Logger.LogInfo($"FRAME_STATE expected={expected}; valid={valid}; mesh={mesh.name}; floorOffset={prop.itemProperties.verticalOffset:F4}; localBounds={prop.GetComponent<BoxCollider>().size}");
-        if (!valid) Logger.LogError("Frame presentation did not match the grab state.");
+        bool held = expected == "held";
+        bool grip = prop is GrippedProp { GripActive: true };
+        bool valid = frame.ShowingHeld == held && grip == held && ShowsVariant(prop);
+        Logger.LogInfo($"FRAME_STATE {TitleOf(prop)} expected={expected}; valid={valid}; grip={grip}; mesh={mesh.name}; material={prop.mainObjectRenderer.sharedMaterial?.name}; floorOffset={prop.itemProperties.verticalOffset:F4}; localBounds={prop.GetComponent<BoxCollider>().size}");
+        if (!valid) Logger.LogError("Unexpected frame presentation, grip or picture.");
         if (expected == "placed")
         {
             var bounds = prop.mainObjectRenderer.bounds;
             if (Physics.Raycast(bounds.center + Vector3.up * .5f, Vector3.down, out var hit, 2,
                 LayerMask.GetMask("Room", "Colliders"), QueryTriggerInteraction.Ignore))
                 Logger.LogInfo($"FRAME_FLOOR gap={bounds.min.y - hit.point.y:F4}; rendererCount={prop.GetComponentsInChildren<MeshRenderer>().Length}");
+            else
+                Logger.LogWarning("FRAME_FLOOR no floor raycast hit.");
         }
     }
 
