@@ -24,6 +24,12 @@ Ověřeno na macOS, bez Unity a bez hry:
 - Samostatné testy soupravy 2172 a Mazačky při 2,5násobné rychlosti hry potvrdily dalších 16 stavů s `valid=True`. Vlek se při odložení narovnal. Všechny čtyři vozy přehrály původní zvonek a dosedly s mezerou 0,0000 m.
 - Po obnovení obecných dat hry se kontrolní součty všech tří původních pozic i obou souborů obecných dat shodovaly se zálohou. DLL a AssetBundle v profilu `MoreScrapItems-Dev` se shodují se ZIPem. Konfigurace profilu zůstala beze změny s vypnutými testy.
 
+### Automatické sestavení na Windows
+
+- V protokolu Code Integrity potvrdily události 3077, že Smart App Control zablokoval nepodepsané knihovny Burst JIT i `libvorbis64.dll`. Nastavení ochrany zůstalo beze změny.
+- [`Build-Mod.ps1`](../README.md#build-the-mod) bez parametrů spustil Unity 2022.3.9f1 s vypnutou kompilací Burst, ověřil oba zvuky, sestavil plugin a úspěšně ověřil ZIP. AssetBundle se bajt po bajtu shodoval s herním testem. DLL měla v metadatech novější identifikátor commitu, instrukce IL se shodovaly.
+- V izolované zkoušce se simulovanými výstupy Unity skript zastavil balení při chybovém návratovém kódu, prázdném nebo starém balíčku, chybějícím potvrzení dokončení, chybějícím gongu či zvonku a chybách FSBTool nebo Burst. Nezměněný manifest se starším časem zápisu prošel kontrolou obsahu.
+
 ## Vánoční podoba soupravy Ringhoffer 2172 — 2026-12-25
 
 ### Ověřeno na macOS
