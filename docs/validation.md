@@ -13,6 +13,7 @@
 
 - V Unity spustit **Build models and scrap bundle**. Teprve tím vznikne materiál `Ringhoffer2172ChristmasAtlas.mat`, soubory `.meta` nových textur a ikony a nový AssetBundle; commitnout je. Bez nového balíčku se nová DLL nenačte. `MoreScrapAssetBuilder.cs` tu prošel překladem s náhradou za rozhraní UnityEditoru, v Unity zatím neběžel.
 - Ve hře projít [test úchopu](spawn-testing.md) soupravy v obou podobách a zkontrolovat záři řetězů, ikonu, název ve skenu, shodu u druhého hráče a zachování podoby po uložení hry.
+- Zopakovat test úchopu, druhého hráče s pozdním připojením a uložení hry i pro obě podoby Mazačky. Její losování, synchronizace, ukládání, název a ikona se přesunuly do společné třídy `SeasonalTramProp`; výsledky z 2026-12-24 níže pocházejí z kódu před touto změnou.
 
 ## Mazačka 5572, běžná a vánoční — 2026-12-24
 
