@@ -366,10 +366,11 @@ public sealed class Plugin : BaseUnityPlugin
             }
             var instance = Instantiate(item.spawnPrefab, position + Vector3.up * .1f, rotation, StartOfRound.Instance.elevatorTransform);
             var prop = instance.GetComponent<PhysicsProp>();
-            prop.isInElevator = prop.isInShipRoom = true;
             (prop as SeasonalTramProp)?.ForceLook(look);
             instance.GetComponent<Unity.Netcode.NetworkObject>().Spawn();
             prop.SetScrapValue((item.minValue + item.maxValue) / 2);
+            // Register the price and collection day together with the ship flags.
+            playerController.SetItemInElevator(true, true, prop);
             spawned.Add((prop, look));
             Logger.LogInfo("TEST_SPAWN_COMPLETE " + TitleOf(prop));
         }
