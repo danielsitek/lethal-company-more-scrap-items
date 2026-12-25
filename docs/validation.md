@@ -38,7 +38,7 @@ Ověřeno na macOS, **bez Unity a bez hry**:
 
 ### Pozadí obrazu Lorda Síriuse
 
-- Obraz má nově domalované pozadí nad hlavou a postavu posunutou o 30 px doleva, takže zmizely zrcadlené části nahoře a u levého okraje. Na macOS se přegenerovaly atlasy, ikona a oba soubory `.blend`. Meshe a FBX zůstaly beze změny a všech jedenáct modelů prošlo `Export-Edited-Model.py --all --validate-only`. AssetBundle s novým obrazem zatím nebyl sestaven ani vyzkoušen ve hře.
+- Obraz má nově domalované pozadí nad hlavou, rovnoměrnější světlo kolem hlavy a postavu posunutou o 30 px doleva, takže zmizely zrcadlené části nahoře a u levého okraje. Na macOS se přegenerovaly atlasy, ikona a oba soubory `.blend`. Meshe a FBX zůstaly beze změny a všech jedenáct modelů prošlo `Export-Edited-Model.py --all --validate-only`. AssetBundle s novým obrazem zatím nebyl sestaven ani vyzkoušen ve hře.
 
 ## Ringhoffer 240: nový model, vánoční podoba a světla — 2026-12-25
 
