@@ -19,6 +19,8 @@ Zbývá ověřit na Windows a ve hře:
 
 Známé omezení: pokud v uložené hře chybí údaj o doušcích nebo nesouhlasí počet hrnků, načtou se všechny plné a s uloženou cenou. Stane se to třeba po uložení ve verzi modu bez kávy.
 
+Hrnek z dárkové krabice otevřené na lodi hra hostiteli započítá dřív, než mu nastaví cenu. Součet sebraného šrotu se pak u hostitele může lišit. Stejný nesoulad má hra i bez pití; doušky a cena hrnku jsou v pořádku.
+
 ## Rámečky se Síriem: tři tvary, sedm obrázků a nový úchop — 2026-12-25
 
 Ověřeno na macOS, **bez Unity a bez hry**:

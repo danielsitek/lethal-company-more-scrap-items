@@ -107,11 +107,14 @@ For manual tram changes, use only `Export-Edited-Model.py`.
 
 ## Quota mug
 
-`scripts/Create-QuotaMug.py` builds the mug, its atlases, the FBX and both icons from the pictures in `Art/Source/QuotaMug` and the labels in `Art/Source/QuotaMugLabels`. It overwrites manual edits in `Art/QuotaMug.blend`. The former mug is still in `Art/Source/QuotaMug.blend`.
+`scripts/Create-QuotaMug.py` builds the mug, its atlases and both icons from the pictures in `Art/Source/QuotaMug` and the labels in `Art/Source/QuotaMugLabels`. It overwrites manual edits in `Art/QuotaMug.blend`. The former mug is still in `Art/Source/QuotaMug.blend`.
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python scripts/Create-QuotaMug.py -- --project-root .
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python scripts/Export-Edited-Model.py -- --project-root . --model QuotaMug
 ```
+
+The second command writes the FBX. It is needed after every change of the mesh.
 
 - `--textures-only` keeps the mesh and rewrites the atlases, the packed copy and the icons. `--skip-icon` leaves out the icons.
 - The model has two meshes with one 1024 × 1024 atlas: `QuotaMug` (1,332 triangles) and the coffee surface `QuotaMugCoffee` (84) with its origin in the centre. Prefab scale is 1, so the sizes in Blender are the sizes in the game: 0.255 × 0.190 × 0.220 m.

@@ -41,11 +41,12 @@ Nastav `HoldingTestItem` postupně na `MoonFrame`, `SiriusUpright` a `LordSirius
 Nastav `HoldingTestItem` na `QuotaMug`. Test hrnek 45 sekund drží, pak z něj pětkrát upije a pošesté to zkusí s prázdným. Nakonec ho odloží. Porovnej úchop i pohyb s [náhledem z Blenderu](images/quota-mug-grip.jpg). Pozici ladí klíče `QuotaMugGripPosition` a `QuotaMugGripRotation`; starší `QuotaMugPosition` a `QuotaMugRotation` se nepoužívají.
 
 1. V logu má mít všech šest řádků `MUG_GESTURE` a všech sedm řádků `MUG_STATE` `valid=True`. Hodnota plného testovacího hrnku je 80 a klesá na 70, 60, 51, 41 a 32. Řádek `MUG_CAMERA` nesmí doprovázet varování o blízké ořezové rovině.
-2. Při pití sleduj, zda okraj hrnku dosedne k ústům, kamera ho neořízne, hledí helmy se naklání s pohledem a káva neprosakuje stěnou. Pára má být jemná a ve tmě nesmí svítit.
+2. Při pití sleduj, zda okraj hrnku dosedne k ústům, kamera ho neořízne, hledí helmy se naklání s pohledem a káva neprosakuje stěnou. Napij se i v podřepu a při pohledu hodně nahoru a dolů. Pára má být jemná a ve tmě nesmí svítit.
 3. Během pití otevři nabídku, zkus přepnout slot a hrnek odložit. Po skončení gesta musí jít přepínat i odkládat a pohled musí být rovný. Totéž zkontroluj po smrti nebo teleportaci uprostřed doušku.
-4. Připoj druhého hráče. Musí vidět gesto, slyšet srkání a mít stejnou hladinu i cenu. Pak ho připoj až ve chvíli, kdy je hrnek napůl vypitý.
+4. Připoj druhého hráče. Musí vidět gesto, slyšet srkání a mít stejnou hladinu i cenu. Musí přečíst potisk a prsty nesmí procházet uchem. Pak ho připoj až ve chvíli, kdy je hrnek napůl vypitý.
 5. Upij, polož hrnek a nech ho zvednout druhého hráče. Hladina a cena se nesmí změnit. Upij z hrnku přineseného v předchozím kole a zkontroluj, že se u žádného hráče nezměnil součet sebraného šrotu.
 6. Ulož loď s plným, napůl vypitým a prázdným hrnkem a s vozem 240 ve vánoční podobě. Po načtení se nesmí změnit hladina, cena ani podoba vozu. Hrnek z pozice uložené ve verzi 0.1.0 má být plný a mít původní cenu.
+7. Zkontroluj, že hrnek stojí na podlaze po vygenerování na měsíci, po běžném odložení, po smrti hráče i po teleportaci.
 
 ## Podoba tramvají podle období
 
