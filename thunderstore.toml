@@ -5,7 +5,7 @@ schemaVersion = "0.0.1"
 namespace = "danielsitek"
 name = "MoreScrapItems"
 versionNumber = "0.2.1"
-description = "A tin mug of coffee you can drink, three framed Sirius pictures and three Prague trams with working lights and seasonal Christmas decorations."
+description = "Seven new pieces of scrap for your crew. Collect Prague trams that ring when dropped, decorate the ship with portraits of Sírius the dog, or drink the coffee and watch the mug lose value."
 websiteUrl = "https://github.com/danielsitek/lethal-company-more-scrap-items"
 containsNsfwContent = false
 

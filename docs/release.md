@@ -2,7 +2,7 @@
 
 Run these steps in PowerShell from the repository root. Replace `0.1.1` with the new version number; a version already released on Thunderstore cannot be published again. GitHub Actions needs the `TCLI_AUTH_TOKEN` secret containing a Service Account token for the `danielsitek` team.
 
-1. Finish your changes and review the metadata in `packaging/manifest.json`, `thunderstore.toml`, and the player-facing description in `packaging/README.md`. If models, textures, or other Unity assets changed, [rebuild the bundle](../README.md#build-the-mod) with `./scripts/Build-Mod.ps1` or the Unity menu before changing the version.
+1. Review the short description in `packaging/manifest.json` and `thunderstore.toml` and the player guide in `packaging/README.md`. If Unity assets changed, [rebuild the bundle](../README.md#build-the-mod) before changing the version. Then add the player-facing changes at the top of `packaging/CHANGELOG.md` under `## v0.1.1`, using the new version number. Include any edits made directly on Thunderstore.
 2. On Windows, with the game and an r2modman profile installed, prepare the binaries and the ZIP:
 
    ```powershell

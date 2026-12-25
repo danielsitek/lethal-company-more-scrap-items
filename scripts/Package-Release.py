@@ -20,6 +20,7 @@ files = {
     "manifest.json": root / "packaging/manifest.json",
     "icon.png": root / "packaging/icon.png",
     "README.md": root / "packaging/README.md",
+    "CHANGELOG.md": root / "packaging/CHANGELOG.md",
     "BepInEx/plugins/MoreScrapItems/MoreScrapItems.dll": root / "release-inputs/MoreScrapItems.dll",
     "BepInEx/plugins/MoreScrapItems/morescrapassets": root / "release-inputs/morescrapassets",
 }

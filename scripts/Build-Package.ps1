@@ -24,7 +24,7 @@ try {
     New-Item -ItemType Directory -Path $pluginFolder -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $repoRoot 'src/MoreScrapItems/bin/Release/netstandard2.1/MoreScrapItems.dll') -Destination $pluginFolder
     Copy-Item -LiteralPath $bundle -Destination $pluginFolder
-    foreach ($name in @('manifest.json', 'icon.png', 'README.md')) {
+    foreach ($name in @('manifest.json', 'icon.png', 'README.md', 'CHANGELOG.md')) {
         Copy-Item -LiteralPath (Join-Path $repoRoot "packaging/$name") -Destination $stage
     }
     $zip = Join-Path $repoRoot ("Builds/MoreScrapItems-" + $manifest.version_number + '.zip')

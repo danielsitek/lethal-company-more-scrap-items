@@ -2,7 +2,7 @@
   "name": "MoreScrapItems",
   "version_number": "0.2.1",
   "website_url": "https://github.com/danielsitek/lethal-company-more-scrap-items",
-  "description": "A tin mug of coffee you can drink, three framed Sirius pictures and three Prague trams with working lights and seasonal Christmas decorations.",
+  "description": "Seven new pieces of scrap for your crew. Collect Prague trams that ring when dropped, decorate the ship with portraits of Sírius the dog, or drink the coffee and watch the mug lose value.",
   "dependencies": [
     "BepInEx-BepInExPack-5.4.2305",
     "Evaisa-LethalLib-1.2.0"
