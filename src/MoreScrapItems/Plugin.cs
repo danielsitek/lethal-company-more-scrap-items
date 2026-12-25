@@ -36,7 +36,7 @@ public sealed class Plugin : BaseUnityPlugin
         holdingTestItem = Config.Bind("Development", "HoldingTestItem", "", "Optional item ID to limit the holding test to one item.");
         var mugRarity = Config.Bind("Spawn", "QuotaMugRarity", 25,
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
-        var frameRarity = Config.Bind("Spawn", "MoonFrameRarity", 18,
+        var frameRarity = Config.Bind("Spawn", "MoonFrameRarity", 30,
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
         var tramRarity = Config.Bind("Spawn", "Ringhoffer240Rarity", 12,
             new ConfigDescription("Relative spawn weight on all moons, both looks together. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
@@ -44,9 +44,9 @@ public sealed class Plugin : BaseUnityPlugin
             new ConfigDescription("Relative spawn weight on all moons, both looks together. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
         var mazackaRarity = Config.Bind("Spawn", "MazackaRarity", 12,
             new ConfigDescription("Relative spawn weight on all moons, both looks together. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
-        var uprightRarity = Config.Bind("Spawn", "SiriusUprightRarity", 12,
+        var uprightRarity = Config.Bind("Spawn", "SiriusUprightRarity", 25,
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
-        var lordRarity = Config.Bind("Spawn", "LordSiriusRarity", 6,
+        var lordRarity = Config.Bind("Spawn", "LordSiriusRarity", 15,
             new ConfigDescription("Relative spawn weight on all moons. Set 0 to disable.", new AcceptableValueRange<int>(0, 1000)));
         var tramSeason = BindSeason("Ringhoffer240", "Ringhoffer 240 tram", "the everyday one");
         var tramSetSeason = BindSeason("Ringhoffer2172", "Ringhoffer 2172 tram", "the everyday one");
@@ -70,7 +70,7 @@ public sealed class Plugin : BaseUnityPlugin
         // Ship saves refer to items by their position in the game's list, so new items go last.
         Register("Mazacka", "Mazacka tram", 71005, 110, 220, 1.08f, mazackaRarity.Value);
         Register("SiriusUpright", "Sírius portrait", 71006, 90, 180, 1.06f, uprightRarity.Value);
-        Register("LordSirius", "Lord Sírius", 71007, 150, 280, 1.06f, lordRarity.Value);
+        Register("LordSirius", "Lord Sírius", 71007, 220, 400, 1.06f, lordRarity.Value);
         Logger.LogInfo($"More Scrap Items {Version} registered: {string.Join(", ", registered.Select(item => item.itemName))}.");
         if (testSpawn.Value) On.StartOfRound.Start += StartRoundForTesting;
     }

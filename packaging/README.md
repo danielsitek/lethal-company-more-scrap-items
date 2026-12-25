@@ -1,15 +1,15 @@
 # More Scrap Items 0.1.0
 
-More Scrap Items adds seven original scrap finds to **Lethal Company**: a QUOTA mug, three decorated picture frames of Sírius the dog, the historic Ringhoffer 240 tram, a Ringhoffer 2172 tram with a trailer, and the Mazacka, Prague's orange lubricating tram. Pick them up, scan them, and bring them back to meet the quota. The walnut frame and the green upright frame each hold one of three photos or paintings of Sírius, and the rarest find is Lord Sírius himself, an oval portrait in a gilded frame. The frames stand at an angle when placed on the floor, with the support leg extended; it folds flat while held. The trams ring when dropped and have working lights that go out in your inventory. The 2172 is held by its motor car while the trailer swings from the coupler. From November to February the trams usually appear in their Christmas decoration: the 240 with garlands, bows and a wreath round its headlight, the 2172 set with fir garlands, baubles and strings of lights, the Mazacka covered in lights and carrying a golden skyline and an angel. Every mug carries one of six "ai slop" prints, so a haul of mugs can look all different.
+More Scrap Items adds seven original scrap finds to **Lethal Company**: a QUOTA mug, three decorated picture frames of Sírius the dog, the historic Ringhoffer 240 tram, a Ringhoffer 2172 tram with a trailer, and the Mazacka, Prague's orange lubricating tram. Pick them up, scan them, and bring them back to meet the quota. The walnut frame and the green upright frame each hold one of three photos or paintings of Sírius, and the most valuable find is Lord Sírius himself, an oval portrait in a gilded frame. The frames stand at an angle when placed on the floor, with the support leg extended; it folds flat while held. The trams ring when dropped and have working lights that go out in your inventory. The 2172 is held by its motor car while the trailer swings from the coupler. From November to February the trams usually appear in their Christmas decoration: the 240 with garlands, bows and a wreath round its headlight, the 2172 set with fir garlands, baubles and strings of lights, the Mazacka covered in lights and carrying a golden skyline and an angel. Every mug carries one of six "ai slop" prints, so a haul of mugs can look all different.
 
 ## Items
 
 | Item | Base value | Default spawn weight |
 | --- | ---: | ---: |
 | QUOTA mug | 50–110 | 25 |
-| Sírius frame | 90–180 | 18 |
-| Sírius portrait | 90–180 | 12 |
-| Lord Sírius | 150–280 | 6 |
+| Sírius frame | 90–180 | 30 |
+| Sírius portrait | 90–180 | 25 |
+| Lord Sírius | 220–400 | 15 |
 | Ringhoffer 240 tram | 110–220 | 12 |
 | Ringhoffer 2172 tram | 110–220 | 12 |
 | Mazacka tram | 110–220 | 12 |
