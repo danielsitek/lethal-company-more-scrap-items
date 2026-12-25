@@ -28,8 +28,19 @@ internal static class DropHeight
     public static void Track()
     {
         On.GrabbableObject.GetItemFloorPosition += GetItemFloorPosition;
+        On.GameNetcodeStuff.PlayerControllerB.DropItemAheadOfPlayer += DropItemAheadOfPlayer;
         On.GrabbableObject.GetPhysicsRegionOfDroppedObject += GetPhysicsRegionOfDroppedObject;
         On.GrabbableObject.GetPhysicsRegionOfDroppedObjectSynced += GetPhysicsRegionOfDroppedObjectSynced;
+    }
+
+    // Outside the ship v81 chooses an explicit ray origin up to 1.7 m ahead.
+    // Adjust the result here so synced death and teleport origins stay untouched.
+    private static Vector3 DropItemAheadOfPlayer(On.GameNetcodeStuff.PlayerControllerB.orig_DropItemAheadOfPlayer original,
+        PlayerControllerB player)
+    {
+        var target = original(player);
+        return player.currentlyHeldObjectServer is GrippedProp prop
+            ? FloorPlacement.CenterDrop(prop, player.transform, target) : target;
     }
 
     private static Vector3 GetItemFloorPosition(On.GrabbableObject.orig_GetItemFloorPosition original, GrabbableObject self, Vector3 start)
