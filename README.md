@@ -6,7 +6,7 @@ A Lethal Company mod by **danielsitek**. It adds the QUOTA mug, a picture frame 
 | --- | --- | --- | --- |
 | Quota mug | 50–110 | 25 | 604 |
 | Sírius frame | 90–180 | 18 | 40 |
-| Ringhoffer 240 tram | 110–220 | 12 | 2,864 (Christmas 3,976) |
+| Ringhoffer 240 tram | 110–220 | 12 | 2,888 (Christmas 4,000) |
 | Ringhoffer 2172 tram | 110–220 | 12 | 3,992 |
 | Mazacka tram | 110–220 | 12 | 2,460 (Christmas 3,396) |
 

@@ -37,7 +37,7 @@ The second atlas `<ID>Emissive.png` (512 × 512, same UVs) is required for `Ring
 ```
 
 - Both looks share one `.blend`, one FBX and one UV map. `--look Christmas` writes only the Christmas atlases and icon. Run both looks after changing the atlas layout. `--skip-icon` gives a quick preview.
-- The FBX has two meshes with one material: the car `Ringhoffer240` (2,864 triangles) and `Ringhoffer240Decoration` (1,112), which the plugin shows only at Christmas (`Ringhoffer240Prop`). Keep both names. The decoration must stay inside the bounds of the car, because the collider comes from the car alone; the exporter checks this.
+- The FBX has two meshes with one material: the car `Ringhoffer240` (2,888 triangles) and `Ringhoffer240Decoration` (1,112), which the plugin shows only at Christmas (`Ringhoffer240Prop`). Keep both names. The decoration must stay inside the bounds of the car, because the collider comes from the car alone; the exporter checks this.
 - Geometry is written in real meters and scaled once to `LENGTH` (0.540 m). After changing the size, update `EXPECTED_SIZE` in the exporter and `Ringhoffer240Length` in `MoreScrapAssetBuilder.cs`.
 - The car follows [photos of the real 240](https://commons.wikimedia.org/wiki/Category:Tram_240_(Prague)). No drawing with dimensions was found, so the proportions are measured on a side photo and the metres are estimates.
 - No photo of 240 in Christmas decoration was found. **That look is invented**, in the style of the decorated 2172.

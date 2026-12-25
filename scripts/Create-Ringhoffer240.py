@@ -130,9 +130,9 @@ def resize(px, w, h):
     return axis(axis(px, h).swapaxes(0, 1), w).swapaxes(0, 1).astype(np.float32)
 
 
-def px_box(name, u0=0., v0=0., u1=1., v1=1.):
+def px_box(name):
     x, y, w, h = regions[name]
-    return [int(round(v * SS)) for v in (x + u0 * w, y + v0 * h, x + u1 * w, y + v1 * h)]
+    return [int(round(v * SS)) for v in (x, y, x + w, y + h)]
 
 
 def rect(x0, y0, x1, y1, color, canvas=base):
@@ -586,7 +586,7 @@ emissive = save_atlas(glow, f'{LOOK_ID}Emissive')
 # --------------------------------------------------------------------------------------------
 # Geometry helpers. Faces are wound counter-clockwise seen from outside.
 verts, faces, face_uvs = [], [], []
-place = {'turn': 1, 'dx': 0.}      # half turn and offset of the car being built
+place = {'turn': 1}      # -1 while the rear half is built
 
 
 def pixel(px, py):
@@ -620,12 +620,12 @@ def face(points, skin):
     points = [Vector(p) for p in points]
     uvs = planar(points, skin) if isinstance(skin, str) else skin
     start, k = len(verts), place['turn']
-    verts.extend((k * p.x + place['dx'], k * p.y, p.z) for p in points)
+    verts.extend((k * p.x, k * p.y, p.z) for p in points)
     faces.append(range(start, start + len(points)))
     face_uvs.append(uvs)
 
 
-def solid(outline, lo, hi, origin, U, V, skin, caps=(True, True), cap_uv=None):
+def solid(outline, lo, hi, origin, U, V, skin):
     """Extrude a counter-clockwise outline in the (U, V) plane along U x V."""
     origin, U, V = Vector(origin), Vector(U).normalized(), Vector(V).normalized()
     W = U.cross(V)
@@ -634,10 +634,8 @@ def solid(outline, lo, hi, origin, U, V, skin, caps=(True, True), cap_uv=None):
     for i in range(len(a)):
         j = (i + 1) % len(a)
         face([a[i], a[j], b[j], b[i]], skin)
-    if caps[0]:
-        face(a[::-1], skin)
-    if caps[1]:
-        face(b, cap_uv or skin)
+    face(a[::-1], skin)
+    face(b, skin)
 
 
 def box(x0, x1, y0, y1, z0, z1, skin, skip='', faces_uv=None):
@@ -717,32 +715,27 @@ class Wall:
         points = [self.at(s0, z0, d), self.at(s1, z0, d), self.at(s1, z1, d1), self.at(s0, z1, d1)]
         face(points[::-1] if inside else points, skin)
 
-    def ring(self, outer, inner, d0, d1, skin, uvf=None, inside=False):
+    def ring(self, outer, inner, d0, d1, skin, inside=False):
         """Four quads between two rectangles (s0, s1, z0, z1) at depths d0 and d1."""
         def corners(r, d):
-            return [((s, z), self.at(s, z, d)) for s, z in ((r[0], r[2]), (r[1], r[2]), (r[1], r[3]), (r[0], r[3]))]
+            return [self.at(s, z, d) for s, z in ((r[0], r[2]), (r[1], r[2]), (r[1], r[3]), (r[0], r[3]))]
         a, b = corners(outer, d0), corners(inner, d1)
         for i in range(4):
             j = (i + 1) % 4
             quad = [a[i], a[j], b[j], b[i]]
             if inside:
                 quad.reverse()
-            face([p for _, p in quad], [uvf(*c) for c, _ in quad] if uvf else skin)
+            face(quad, skin)
 
-    def window(self, outer, hole, skin='cream', uvf=None, sash=0., inner='lit_cream', depth=.07, d=0.):
-        """Pierced bay with real reveals, an optional wooden sash and an inner face."""
-        self.ring(outer, hole, d, d, skin, uvf)
-        back = d
-        if sash:
-            glass = (hole[0] + sash, hole[1] - sash, hole[2] + sash, hole[3] - sash)
-            self.ring(hole, glass, back, back, 'wood')
-            hole, skin = glass, 'wood'
-        self.ring(hole, hole, back, d + depth, skin)
-        self.ring(outer, hole, d + depth, d + depth, inner, inside=True)
+    def window(self, outer, hole, skin='cream', inner='lit_cream', depth=.07):
+        """Pierced bay with real reveals and an inner face."""
+        self.ring(outer, hole, 0, 0, skin)
+        self.ring(hole, hole, 0, depth, skin)
+        self.ring(outer, hole, depth, depth, inner, inside=True)
 
-    def rail(self, z0, z1, out, skin, s0=0., s1=None, ends=False):
+    def rail(self, z0, z1, out, skin, ends=False):
         """Projecting moulding."""
-        s1 = self.length if s1 is None else s1
+        s0, s1 = 0., self.length
         self.quad(s0, s1, z0, z1, skin, -out)
         face([self.at(s0, z1, -out), self.at(s1, z1, -out), self.at(s1, z1, 0), self.at(s0, z1, 0)], skin)
         face([self.at(s0, z0, 0), self.at(s1, z0, 0), self.at(s1, z0, -out), self.at(s0, z0, -out)], skin)
@@ -804,24 +797,20 @@ def eave_uvs(span, low, high):
     return [uv('eave', u, row / h) for u, row in ((span[0], low), (span[1], low), (span[1], high), (span[0], high))]
 
 
-def roof(eave, spine, z0, height, rings, edge=()):
-    """Cambered shell with hipped, rounded ends: each eave point moves in towards the spine as it rises.
-
-    edge lists the rows of the eave strip that the lowest courses use instead of the plain roof."""
+def roof(eave, spine, z0, height, rings):
+    """Cambered shell with hipped, rounded ends: each eave point moves in towards the spine as it rises."""
     ends = max(p[0] for p in eave)
 
     def point(p, t, f):
         x = p[0] if abs(p[0]) <= spine else math.copysign(spine + (abs(p[0]) - spine) * (1 - t), p[0])
         return Vector((x, p[1] * (1 - t), z0 + height * f))
 
-    n, spans = len(eave), edge_uvs(eave)
-    for course, ((t0, f0), (t1, f1)) in enumerate(zip(rings, rings[1:])):
+    n = len(eave)
+    for (t0, f0), (t1, f1) in zip(rings, rings[1:]):
         for i in range(n):
             p, q = eave[i], eave[(i + 1) % n]
             quad = [point(p, t0, f0), point(q, t0, f0), point(q, t1, f1), point(p, t1, f1)]
             uvs = [uv('roof', .5 + v.x / (2 * ends), t) for v, t in zip(quad, (t0, t0, t1, t1))]
-            if course + 1 < len(edge):
-                uvs = eave_uvs(spans[i], edge[course], edge[course + 1])
             if t1 >= 1:
                 if (quad[2] - quad[3]).length < 1e-6:
                     quad, uvs = quad[:3], uvs[:3]
@@ -839,6 +828,14 @@ def oriented(points, normal, skin):
         points.reverse()
         skin = skin if isinstance(skin, str) else skin[::-1]
     face(points, skin)
+
+
+def two_sided(points, uvs):
+    """Thin sheet; the gap keeps remove_doubles and validate from dropping one of the two faces."""
+    points = [Vector(p) for p in points]
+    gap = (points[1] - points[0]).cross(points[2] - points[0]).normalized() * .012
+    face(points, uvs)
+    face([p - gap for p in reversed(points)], uvs[::-1])
 
 
 def arched_window(wall, outer, hole, rise, sash=.055, skin='cream', depth=.075, inner='lit_wood', transom=False):
@@ -886,7 +883,7 @@ def car_half(front):
     for y0, y1 in ((-.98, -.37), (.37, .98)):
         wall = Wall((SALOON, y0), (SALOON, y1))
         wall.window((0, y1 - y0, DASH0, EAVE), (.10, y1 - y0 - .10, 1.80, 2.56), 'oak', inner='lit_wood', depth=.05)
-        jamb = -math.copysign(.37, y0) * -1
+        jamb = math.copysign(.37, y0)
         oriented([(SALOON, jamb, FLOOR), (SALOON - .05, jamb, FLOOR), (SALOON - .05, jamb, EAVE), (SALOON, jamb, EAVE)],
                  (0, -jamb, 0), 'oak')
     lintel = Wall((SALOON, -.37), (SALOON, .37))
@@ -897,9 +894,7 @@ def car_half(front):
     for sy in (-1, 1):
         # White corner post that follows the tuck of the side.
         post = [(sy * (HALF_W - d), z) for z, d in TUCK[:3]] + [(sy * HALF_W, EAVE), (sy * .95, EAVE), (sy * .95, SKIRT)]
-        for x, n in ((SALOON + .05, 1), (SALOON, -1)):
-            if n > 0:
-                oriented([(x, y, z) for y, z in post], (n, 0, 0), 'cream')
+        oriented([(SALOON + .05, y, z) for y, z in post], (1, 0, 0), 'cream')
         for (ya, za), (yb, zb) in zip(post[:3], post[1:4]):
             oriented([(SALOON, ya, za), (SALOON + .05, ya, za), (SALOON + .05, yb, zb), (SALOON, yb, zb)], (0, sy, 0), 'cream')
         oriented([(SALOON, sy * .95, SKIRT), (SALOON + .05, sy * .95, SKIRT), (SALOON + .05, sy * .95, EAVE),
@@ -937,6 +932,9 @@ def car_half(front):
     face([(*p, DASH0) for p in beam] + [(*p, DASH0) for p in reversed(DASH)], 'iron')
     flat(beam, BUFFER0, 'dark', down=True)
     flat([(SALOON, -.95), *[(x, y * .93) for x, y in GLASS], (SALOON, .95)], DASH0 + .01, 'lit_floor')
+    # Underside between saloon and dash; the material is single-sided.
+    flat([(SALOON, -1.0), (DOOR, -1.0), (DOOR, 1.0), (SALOON, 1.0)], DASH0, 'dark', down=True)
+    oriented([(DOOR, -1.02, BUFFER0), (DOOR, 1.02, BUFFER0), (DOOR, 1.02, DASH0), (DOOR, -1.02, DASH0)], (-1, 0, 0), 'dark')
     # Controller stand and brake column behind the front window.
     box(DOOR + .62, DOOR + .86, -.38, -.10, DASH0, 1.72, 'dark', 'z-')
     tube([(DOOR + .72, .26, DASH0), (DOOR + .72, .26, 1.86)], .025, 'gold', 4, caps=True)
@@ -962,10 +960,8 @@ def car_half(front):
     for i, (u0, u1) in enumerate(((0, .22), (.22, .78), (.78, 1))):
         quad = [guard[i], guard[i + 1], rim[i + 1], rim[i]]
         uvs = [uv('mesh', u, v) for u, v in ((u0, 0), (u1, 0), (u1, 1), (u0, 1))]
-        face(quad, uvs)
-        face(quad[::-1], uvs[::-1])
-    face(guard, full('mesh'))
-    face(guard[::-1], 'dark')
+        two_sided(quad, uvs)
+    two_sided(guard, full('mesh'))
     tube(rim, .022, 'iron', 3)
 
     # Two-axle truck: painted springs and equipment, real wheels, guard board.
@@ -1018,7 +1014,7 @@ def car_half(front):
             for ids in ((0, 1, 3, 2), (2, 3, 5, 4)):
                 face([cloth[i] for i in ids], [at[i] for i in ids])
                 n = (cloth[ids[1]] - cloth[ids[0]]).cross(cloth[ids[2]] - cloth[ids[0]]).normalized()
-                face([cloth[i] - n * .003 for i in reversed(ids)], [at[i] for i in reversed(ids)])
+                face([cloth[i] - n * .012 for i in reversed(ids)], [at[i] for i in reversed(ids)])
     else:
         lathe((3.45, 0, 2.93), (0, 0, 1), [(.10, 0), (.16, .16)], 6, 'white')
 
@@ -1060,10 +1056,10 @@ def car():
 # --------------------------------------------------------------------------------------------
 # Christmas decoration: a mesh of its own. Solid shapes only, because the material has no transparency.
 
-def rope(points, r, sides=5, start=0.):
+def rope(points, r, sides=5):
     """Fir garland along a polyline; its picture runs along the rope and once round it."""
     points = [Vector(p) for p in points]
-    rings, along = [], [start]
+    rings, along = [], [0.]
     for i, p in enumerate(points):
         a = (p - points[i - 1]).normalized() if i else (points[1] - p).normalized()
         b = (points[i + 1] - p).normalized() if i + 1 < len(points) else a
@@ -1111,8 +1107,7 @@ def bow(p, normal, size):
         tail = [at(k * .02, -.10, .10), at(k * .34, -.14, .10), at(k * .72, -1.25, .10), at(k * .42, -1.10, .10), at(k * .24, -1.35, .10)]
         oriented(tail, n, 'ribbon')
         oriented([q - n * .04 * size for q in tail], -n, 'ribbon')
-    for a, b in (((-.16, -.18), (.16, .18)),):
-        oriented([at(a[0], a[1], .30), at(b[0], a[1], .30), at(b[0], b[1], .30), at(a[0], b[1], .30)], n, 'ribbon')
+    oriented([at(-.16, -.18, .30), at(.16, -.18, .30), at(.16, .18, .30), at(-.16, .18, .30)], n, 'ribbon')
 
 
 def wreath(x, z, inner, outer, sides=14):
