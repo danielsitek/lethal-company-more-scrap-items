@@ -3,10 +3,16 @@
 ## Editing an existing model
 
 1. Open the matching `.blend` in `Art/`. It contains the optimized mesh, the UV map, and the packed texture atlas. Keep the model's origin, scale, and axes.
-2. The main atlases in `Assets/MoreScrapItems/Textures` are `QuotaMugBaseColor.png`, `MoonFrameBaseColor.png`, `Ringhoffer240BaseColor.png`, `Ringhoffer2172BaseColor.png` and `Ringhoffer2172Emissive.png`, plus `BaseColor` and `Emissive` for `Ringhoffer2172Christmas`, `Mazacka` and `MazackaChristmas`. Keep the UV mapping when editing an atlas. Save the change both to the external PNG and to the texture packed in the `.blend`.
+2. Keep the UV mapping when editing an atlas in `Assets/MoreScrapItems/Textures`. For textures packed in a model, save the change to both the external PNG and the packed copy. The [Christmas atlases for the 2172](#christmas-look-of-the-2172) are external PNGs only. Keep the everyday `BaseColor` and `Emissive` textures packed in `Ringhoffer2172.blend`.
 3. After manually changing a saved `.blend`, run the export command below. It keeps the edited mesh and overwrites the matching FBX in `Assets/MoreScrapItems/Models`; the existing `.meta` is left untouched. The export uses meters, forward `-Z`, and up `Y`.
 4. In Unity, rebuild the bundle and then the installation ZIP as described in the main README.
 5. In a clean development profile, check size, materials, scanning, pickup, grip, and dropping. A geometry change may require new `[Holding]` values and resting rotations.
+
+| Atlas filename prefix | Textures | Storage |
+| --- | --- | --- |
+| `QuotaMug`, `MoonFrame`, `Ringhoffer240` | `BaseColor.png` | External PNG and packed copy |
+| `Ringhoffer2172`, `Mazacka`, `MazackaChristmas` | `BaseColor.png`, `Emissive.png` | External PNGs and packed copies |
+| `Ringhoffer2172Christmas` | `BaseColor.png`, `Emissive.png` | External PNGs only |
 
 For an edited mug, run from the project root:
 
@@ -29,7 +35,7 @@ Run these commands from the project root. **Skip the first command after manual 
 & 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --python-exit-code 1 --python scripts/Export-Edited-Model.py -- --project-root . --model Ringhoffer2172
 ```
 
-For the Christmas atlases and icon, add `--look Christmas` to the end of the first command. See [the Christmas look](#christmas-look-of-the-2172).
+To regenerate only the Christmas atlases and icon, add `--look Christmas` to the first command. For texture or icon changes alone, skip the FBX export and rebuild the Unity bundle and installation ZIP.
 
 The model has 3,992 triangles. The truck mechanics are painted on the atlas to give the tram the appearance of a hand-held toy.
 
