@@ -1,3 +1,7 @@
+## v0.2.2
+
+- Added an in-game screenshot of the steaming mug, Sírius and the Christmas Ringhoffer 240 to the mod page. Updated the description. Gameplay is unchanged.
+
 ## v0.2.1
 
 - The mod icon now shows the cream mug with the red Ringhoffer 240 tram. The inventory icon and gameplay are unchanged.

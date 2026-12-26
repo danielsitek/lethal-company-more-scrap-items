@@ -1,5 +1,5 @@
 {
-  "version": "0.2.1",
+  "version": "0.2.2",
   "source": {
     "Assets/HDRPDefaultResources.meta": "227979751b76ae545f39054033b12a33ff828f24",
     "Assets/HDRPDefaultResources/DefaultHDRISky.exr": "e9536f99907290a294c7f5fb782bd654de332e24",
@@ -398,11 +398,11 @@
     "src/MoreScrapItems/LitTramProp.cs": "8b954380c9ef4759d1c1fce9aa16def1a4ee3e92",
     "src/MoreScrapItems/MaterialVariant.cs": "30647d8b932e00eef8dce53321596998208a4cb0",
     "src/MoreScrapItems/MazackaProp.cs": "155ddf8eea0413e89a6c517be2bd306f9e5b8bd5",
-    "src/MoreScrapItems/MoreScrapItems.csproj": "0e7f5316163a3d76664ae1e70124b631d55aa716",
+    "src/MoreScrapItems/MoreScrapItems.csproj": "0902ac992bdb93a84bb404992adab81a001e088c",
     "src/MoreScrapItems/MugCoffee.cs": "90795300c4dd5e3cfbf319cf04b62bc9329b4f61",
     "src/MoreScrapItems/MugGrip.cs": "ce96855355bc86720a58dad2a96b2d674b3b9fd9",
     "src/MoreScrapItems/MugMotion.cs": "573c8d863ff45ff58d18574a634a74059799590e",
-    "src/MoreScrapItems/Plugin.cs": "d8ce689fac7b517ee878e2827857505063c3ba8d",
+    "src/MoreScrapItems/Plugin.cs": "fd5d34bbffd0cf5d4aa4d545481734a6f1584391",
     "src/MoreScrapItems/Ringhoffer240Prop.cs": "557d6864df058e1d8ae56e700637cadd3089829f",
     "src/MoreScrapItems/SavedSlots.cs": "3bb966a47705e3eff07770a806c7411b063c59a9",
     "src/MoreScrapItems/Season.cs": "25564dc00bd69ce804aab25e6bfc1fd5f1382426",
@@ -413,7 +413,7 @@
     "src/MoreScrapItems/TramSetProp.cs": "31d1533ca3bd7322695380ce27d0b3753245b6bb"
   },
   "artifacts": {
-    "MoreScrapItems.dll": "ad09fb2f9145d33d7e95dd4b753a2cb04c36d2a8a2a8a3904e915a61977a4cc3",
+    "MoreScrapItems.dll": "b682145e1bd6115d8e859120982ea52028d266e57cb220d85cef10e737a8ee6e",
     "morescrapassets": "6a412524748662a2389c6fe0a89f0216420e8ebeaef880f6677e266036bd8b73"
   }
 }

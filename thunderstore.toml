@@ -4,7 +4,7 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "danielsitek"
 name = "MoreScrapItems"
-versionNumber = "0.2.1"
+versionNumber = "0.2.2"
 description = "Seven new pieces of scrap for your crew. Collect Prague trams that ring when dropped, decorate the ship with portraits of Sírius the dog, or drink the coffee and watch the mug lose value."
 websiteUrl = "https://github.com/danielsitek/lethal-company-more-scrap-items"
 containsNsfwContent = false

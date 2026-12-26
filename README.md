@@ -1,6 +1,10 @@
 # More Scrap Items
 
-A Lethal Company mod by **danielsitek**. It adds a mug of hot coffee to drink, three decorated picture frames featuring Sírius the dog, and three hand-sized Prague tram models that ring when dropped: Ringhoffer 240, Ringhoffer 2172 with a trailer, and the lubricating tram "Mazačka" 5572. All three have working lights, and in winter they mostly turn up in their Christmas decoration.
+A Lethal Company mod by **danielsitek**. Collect seven new pieces of scrap on any moon, from a steaming mug of coffee to miniature Prague trams and framed pictures of Sírius the dog. [How to play with friends](packaging/README.md#playing-with-friends)
+
+![A steaming mug, a framed photo of Sírius and a lit Christmas Ringhoffer 240 tram lined up on the ship floor](docs/images/ship-scrap.jpg)
+
+## Scrap guide
 
 | Item | Base value | Spawn weight | Triangles |
 | --- | --- | --- | --- |
@@ -12,9 +16,13 @@ A Lethal Company mod by **danielsitek**. It adds a mug of hot coffee to drink, t
 | Ringhoffer 2172 tram | 110–220 | 12 | 3,992 |
 | Mazacka tram | 110–220 | 12 | 2,460 (Christmas 3,396) |
 
+The game may adjust an item's value depending on the moon. Spawn weight is a relative weight used when selecting scrap.
+
 Each mug spawns full of steaming coffee and has one of seven looks, each with its own enamel colour: "ai slop", the Ringhoffer 240, the Mazacka, coffee, the most paranoid employee, the company and the laziest employee. All players see the same look on a given mug. The print faces away from the holder, so the others can read it. The left mouse button takes a sip: the hand brings the mug to the mouth and the head leans back. Five sips empty it. Each sip costs about 12% of the full price. The game rounds the value after each sip, so an empty mug keeps roughly 40%. The coffee left is kept in the saved game.
 
 ![Enamelled tin mug with coffee, its seven looks and the coffee level from full to empty](docs/images/quota-mug.jpg)
+
+The three hand-sized Prague trams have working lights and ring when dropped. Collect the Ringhoffer 240, the Ringhoffer 2172 with its trailer and the lubricating tram “Mazačka” 5572.
 
 Each tram is a single item with two looks. When one spawns, the host picks the Christmas look with a chance of 95% from November to February and 5% for the rest of the year; the months and both chances are configurable for each tram. All players see the same look, and it is kept in the saved game.
 
@@ -29,8 +37,6 @@ Each tram is a single item with two looks. When one spawns, the host picks the C
 The walnut Sírius frame and the green Sírius portrait each show one of three pictures; all players see the same one. Lord Sírius is a rarer and more valuable oval painting in a gilded frame. As with the mug prints, a picture may change after a saved game is loaded.
 
 When dropped, a frame faces the player, tilts 15° and unfolds its rear stand. A tram presents its right side to the player. In the player's hand, the frame's stand is folded and the picture faces the player, with the thumb on the front of the frame and the fingers behind it.
-
-The game may adjust an item's value depending on the moon. Spawn weight is a relative weight used when selecting scrap.
 
 ## Project layout
 
