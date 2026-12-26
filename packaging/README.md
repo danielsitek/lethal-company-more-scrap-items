@@ -1,6 +1,8 @@
-# More Scrap Items 0.2.1
+# More Scrap Items 0.2.2
 
 **You're six credits short of quota. Who drank the coffee?**
+
+![A steaming mug, a framed photo of Sírius and a lit Christmas Ringhoffer 240 tram lined up on the ship floor](https://raw.githubusercontent.com/danielsitek/lethal-company-more-scrap-items/main/docs/images/ship-scrap.jpg)
 
 Find seven new pieces of scrap on any moon. Sell them to the Company or keep your favourites on the ship.
 
