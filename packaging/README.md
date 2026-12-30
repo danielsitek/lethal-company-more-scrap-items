@@ -1,4 +1,4 @@
-# More Scrap Items 0.2.2
+# More Scrap Items 0.2.3
 
 **You're six credits short of quota. Who drank the coffee?**
 

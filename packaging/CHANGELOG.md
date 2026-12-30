@@ -1,3 +1,9 @@
+## v0.2.3
+
+- Shortened the Quota mug from 22 cm to 19 cm and gave it a flat base with rounded corners.
+- Adjusted the grip so the thumb rests on the handle and clears the rim. The coffee now settles at the bottom as you finish the last sip. A full mug still holds five sips.
+- Updated the mod icon and ship screenshot to show the new mug.
+
 ## v0.2.2
 
 - Added an in-game screenshot of the steaming mug, Sírius and the Christmas Ringhoffer 240 to the mod page. Updated the description. Gameplay is unchanged.
