@@ -9,8 +9,8 @@ public static class MugCoffee
     public const int FullSips = 5;
     public const float Radius = .084f;          // of the inside wall and of the coffee disc
     public const float Edge = .001f;            // the disc is modelled with its edge raised this much
-    private const float Top = .1045f;           // highest edge at Radius; Widening takes the coffee on, close to the lip
-    private const float Floor = -.088f;         // lowest edge of a tilted surface
+    private const float Top = .0895f;           // highest edge at Radius; Widening takes the coffee on, close to the lip
+    private const float Floor = -.073f;         // lowest edge of a tilted surface
     private const float Sink = .014f;           // takes the last drop below the inside bottom
     private const float LastSip = 1f / FullSips;
 
@@ -50,7 +50,7 @@ public static class MugCoffee
 
     private static float Opening(float height)
     {
-        const float wall = .1008f, bead = .105f, crest = .1085f;
+        const float wall = .0858f, bead = .090f, crest = .0935f;
         if (height <= wall) return 0;
         return height <= bead ? (height - wall) / (bead - wall) * .001f
             : .001f + (Math.Min(height, crest) - bead) / (crest - bead) * .0015f;
