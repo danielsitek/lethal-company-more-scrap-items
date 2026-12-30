@@ -68,7 +68,7 @@ Test `MoonFrame`, `SiriusUpright`, and `LordSirius` in turn. Compare the [Blende
 
 ### Coffee mug
 
-Set `HoldingTestItem` to `QuotaMug`. After the 45-second hold, the test takes five sips, tries once more with the empty mug, then drops it. Compare the grip and motion with the [Blender preview](images/quota-mug-grip.jpg). Adjust `QuotaMugGripPosition` and `QuotaMugGripRotation`. The plugin ignores `QuotaMugPosition` and `QuotaMugRotation`.
+Set `HoldingTestItem` to `QuotaMug`. After the 45-second hold, the test takes five sips, tries once more with the empty mug, then drops it. The [grip preview](images/quota-mug-grip.jpg) shows the former 22 cm mug. On the [19 cm model](images/quota-mug.jpg), check that the thumb clears the rolled rim and the shortened upper tab before adjusting `QuotaMugGripPosition` or `QuotaMugGripRotation`. The plugin ignores `QuotaMugPosition` and `QuotaMugRotation`.
 
 **First run.** Stand still and start with a full mug. Automatic drinking requires all five sips.
 

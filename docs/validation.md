@@ -4,7 +4,9 @@ Each entry describes the build tested on that date. Use the [test guide](spawn-t
 
 ## 19 cm Quota mug — 2026-12-30
 
-- Blender 5.3.1 validated all 11 models. The reimported mug FBX matched the source vertices and all four anchors. It measured 255 × 190 × 190 mm with 1,416 triangles. Only the upper attachment of the handle changed. All seven [prints](images/quota-mug.jpg) and both icons were inspected in Blender renders.
+- Blender 5.3.1 validated all 11 models. The reimported mug FBX matched the source vertices, UVs and all four anchors. It measured 255 × 190 × 190 mm with 1,416 triangles. The shorter upper tab preserved the grip. All seven [prints](images/quota-mug.jpg) and both icons were inspected in Blender renders.
+- Four triangles on the handle ends had zero UV area. After planar mapping, the smallest UV triangle covered 2.92 square pixels. Both the body and handle were closed, with consistent normals and no self-intersections. They intersected only at the two attachment tabs.
+- A geometric simulation sampled the edge of the coffee disc against the reimported 28-sided FBX wall at different fills, slopes and tilt directions. None of the 28,777,728 samples left a gap or crossed the outer wall. The highest point reached 93.24 mm or less above the origin, below the 95 mm rim.
 - A local .NET 8 harness ran `MugCoffee` and `MugMotion` with stand-ins for Unity maths. Across 442,200 samples, the surface stayed within the vertical limits of the mug. In five drinking gestures and one empty attempt, the rim reached both mouth targets and the nearest mug vertex stayed over 10 cm ahead of the simulated camera.
 - Unity and the game were unavailable on this Mac. The prefab collider was updated by hand. The AssetBundle rebuild and [in-game mug test](spawn-testing.md#coffee-mug) are pending.
 
