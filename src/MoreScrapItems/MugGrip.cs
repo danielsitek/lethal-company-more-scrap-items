@@ -15,7 +15,7 @@ public static class MugGrip
         armOffset: new(.094f, .037f, .025f),
         fingers: new Vector3[]
         {
-            new(23.3f, 60, -39.9f), new(-36.2f, -3.5f, -8.5f),   // thumb
+            new(23.3f, 51, -30.9f), new(-44.2f, 2.5f, -8.5f),   // thumb on the handle, clear of the rolled rim
             new(7.3f, 90, -82.3f), new(-8.9f, -.9f, -106.2f),   // index
             new(3.5f, 90, -87.1f), new(-6.3f, 0, -99.5f),   // middle
             new(-.7f, 90, -95), new(-8.6f, .5f, -77),   // ring
