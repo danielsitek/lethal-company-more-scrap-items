@@ -2,6 +2,14 @@
 
 Each entry describes the build tested on that date. Use the [test guide](spawn-testing.md) for current checks and the [release checklist](release.md) to refresh `release-inputs/` before publishing.
 
+## Flat-bottom Quota mug — 2026-12-30
+
+- The [vertical section](images/quota-mug-section.png) cuts the Blender mesh through the handle and axis. The flat base spans 154 mm. The inside bottom lies 5 mm above the underside. The previous renders below predate this change.
+- Blender 5.2.1 confirmed that the reimported FBX matched the source vertices to within 0.001 mm. The body and handle were closed, with consistent winding. Intersections were confined to the handle tabs. All 1,416 triangles had nonzero UV area.
+- A .NET 8 harness sampled 241,801,560 coffee edge positions across fills, slopes and pours. The minimum radial clearance against the outer bend profile was 2.08 mm. This check used circular sections and did not account for individual wall facets. The empty surface settled horizontally at −91 mm, 4 mm above the underside.
+- Unity 2022.3.9f1 rebuilt the bundle with seven BC7 prints. The mug still measured 255 × 190 × 190 mm. The Release plugin compiled without warnings and the ZIP passed validation.
+- A local v81 host passed the hold, five sips, empty attempt and drop. All six gestures and seven states were valid. Coffee and steam disappeared after the fifth sip. `MUG_FLOOR` reported a gap of 0.0000 m. The two-player and old-save checks below were not repeated after the base changed.
+
 ## 19 cm Quota mug — 2026-12-30
 
 - Blender 5.3.1 validated all 11 models. The reimported mug FBX matched the source vertices, UVs and all four anchors. It measured 255 × 190 × 190 mm with 1,416 triangles. The shorter upper tab preserved the grip. All seven [prints](images/quota-mug.jpg) and both icons were inspected in Blender renders.

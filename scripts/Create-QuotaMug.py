@@ -53,12 +53,22 @@ EMPTIES = {'CoffeeFull': (0, 0, COFFEE_FULL), 'CoffeeEmpty': (0, 0, COFFEE_EMPTY
 PRINT_WIDTH, PRINT_HEIGHT, PRINT_Z = .160, .146, -.004     # the print fits into this box, undistorted
 BODY = .089          # straight outside wall
 BEAD, WIRE = (.090, .090), .005      # wire rolled into the rim: centre (radius, height) and its own radius
+BASE, BEND = -.095, .012             # flat underside and outer bend radius
+GAUGE = BODY - INNER
+
+
+def bottom_arc(radius, angles):
+    """Concentric bends keep the bottom as thick as the straight wall."""
+    for angle in angles:
+        a = math.radians(angle)
+        yield BODY - BEND + radius * math.cos(a), BASE + BEND + radius * math.sin(a)
+
 
 # Outline of the body as (radius, height), from the middle of the underside over the rim to the inside bottom.
-PROFILE = [(0, -.0910), (.0790, -.0915), (.0825, -.0950), (.0858, -.0950), (.0881, -.0941), (BODY, -.0918), (BODY, .0850),
+PROFILE = [(0, BASE), *bottom_arc(BEND, (-90, -67.5, -45, -22.5, 0)), (BODY, .0850),
            *((BEAD[0] + WIRE * math.cos(math.radians(a)), BEAD[1] + WIRE * math.sin(math.radians(a))) for a in (-50, 0, 45, 90, 135, 180)),
-           (INNER, .0858), (INNER, -.0550), (.0815, -.0670), (.0740, -.0743), (.0640, -.0768), (0, -.0770)]
-FOOT, SHOULDER, LIP, FLOOR = 3, 6, 13, 14     # last ring of the underside, the outside, the rim and the inside wall
+           (INNER, .0858), *bottom_arc(BEND - GAUGE, (0, -30, -60, -90)), (0, BASE + GAUGE)]
+FOOT, SHOULDER, LIP, FLOOR = 1, 6, 13, 14     # last ring of the underside, the outside, the rim and the inside wall
 
 
 def step(lo, hi, v):
@@ -359,8 +369,8 @@ def paint_outside(island, canvas, look, seed, grain, speckles):
     c = dent(c, around, z, -.188, -.020, .026, .016, .26)
     up, down = RUN[SHOULDER] - s, s - RUN[FOOT]
     c = c * (1 - .46 * np.exp(-np.clip(up, 0, 1) / .0032))[..., None]
-    c = gleam(c, .30 * np.exp(-((down - .0052) / .0011) ** 2))      # light on the tight bottom edge
-    c = c * (1 - .34 * np.exp(-np.clip(down, 0, 1) / .0020))[..., None]
+    c = gleam(c, .14 * np.exp(-((down - BEND) / .0035) ** 2))
+    c = c * (1 - .22 * np.exp(-np.clip(down, 0, 1) / .006))[..., None]
     # Contact shadow and rust around both tabs of the handle; the rust runs down the wall.
     arc = (around + AROUND / 2) % AROUND - AROUND / 2
     for centre, half in TABS:
@@ -372,8 +382,8 @@ def paint_outside(island, canvas, look, seed, grain, speckles):
         run = step(.50, .78, noise(turn * 140, s * 3, 17, 2, wrap=140)) * (np.abs(arc) < .0155)
         c = mix(c, RUST, .34 * run * step(-.001, .001, below) * np.exp(-np.clip(below, 0, 1) / .012))
     rng = np.random.RandomState(100 + seed)
-    # The mug stands and knocks on its bottom edge: broken there almost all around.
-    height = s - RUN[SHOULDER] + PROFILE[SHOULDER][1]       # goes on evenly around the bottom edge
+    # Distribute chips by distance along the curved surface.
+    height = s - RUN[SHOULDER] + PROFILE[SHOULDER][1]
     field = np.minimum(spots_field(around, height, scatter(rng, 18, AROUND, -.0965, -.0905, .0046), AROUND),
                        spots_field(around, height, [(.238, -.064, .0016, 1.4), (.040, .0805, .0018, 1.5), (.205, .0780, .0012, 1.2), (-.178, -.012, .0017, 1.6),
                                                (-.098, .058, .0012, 1.2), (-.166, .0805, .0026, 1.7), (-.060, -.078, .0014, 1.3)], AROUND))
@@ -434,13 +444,10 @@ def paint_bottom(island, canvas, grain, marks):
 
 def paint_underside(island, canvas, look, seed, grain):
     x, y, place = island.pixels()
-    r = np.hypot(x, y)
     c = coat(grain, look[0], x * 4, y * 4) * .82
     c = mix(c, c * rgb(170, 128, 82), .8 * noise(x * 50, y * 50, 51))
-    c = c * (1 - .45 * np.exp(-np.abs(r - RUN[1]) / .0022))[..., None]
-    # Bare steel where the edge has been set down many times.
-    worn = np.abs(r - (RUN[2] + RUN[3]) / 2) - .0036 * step(.30, .62, noise(x * 70, y * 70, 53 + seed, 3))
-    worn = np.minimum(worn, spots_field(x, y, [(.021, .034, .0030, 1.4), (-.038, -.020, .0022, 1.2), (.047, -.038, .0018, 1)]))
+    # Scuffs across the flat base, with no raised ring.
+    worn = spots_field(x, y, [(.021, .034, .0030, 1.4), (-.038, -.020, .0022, 1.2), (.047, -.038, .0018, 1)])
     canvas[place] = chips(c, worn, x, y, 57 + 20 * seed)
 
 
