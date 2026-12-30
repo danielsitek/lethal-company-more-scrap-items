@@ -2,6 +2,12 @@
 
 Each entry describes the build tested on that date. Use the [test guide](spawn-testing.md) for current checks and the [release checklist](release.md) to refresh `release-inputs/` before publishing.
 
+## 19 cm Quota mug — 2026-12-30
+
+- Blender 5.3.1 validated all 11 models. The reimported mug FBX matched the source vertices and all four anchors. It measured 255 × 190 × 190 mm with 1,416 triangles. Only the upper attachment of the handle changed. All seven [prints](images/quota-mug.jpg) and both icons were inspected in Blender renders.
+- A local .NET 8 harness ran `MugCoffee` and `MugMotion` with stand-ins for Unity maths. Across 442,200 samples, the surface stayed within the vertical limits of the mug. In five drinking gestures and one empty attempt, the rim reached both mouth targets and the nearest mug vertex stayed over 10 cm ahead of the simulated camera.
+- Unity and the game were unavailable on this Mac. The prefab collider was updated by hand. The AssetBundle rebuild and [in-game mug test](spawn-testing.md#coffee-mug) are pending.
+
 ## More Scrap Items 0.2.0 release preparation — 2026-12-25
 
 - Two Unity 2022.3.9f1 builds produced identical AssetBundles. All five audio clips passed the bundle checks. The first ZIP check caught a README edit during packaging. The full rerun passed.
