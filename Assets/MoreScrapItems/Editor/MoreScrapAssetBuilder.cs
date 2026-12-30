@@ -14,7 +14,7 @@ public static class MoreScrapAssetBuilder
     const float Ringhoffer240Length = .540f;
     const float Ringhoffer2172Length = 1.094f;
     const float MazackaLength = .6242f;
-    const float MugHeight = .220f, MugWidth = .255f;
+    const float MugHeight = .190f, MugWidth = .255f, MugDiameter = .190f;
     const string SteamTexture = Root + "/Textures/MugSteam.png", SteamMaterial = Root + "/Materials/MugSteam.mat";
 
     // The plugin moves the coffee between these and drinks from the last one.
@@ -176,21 +176,23 @@ public static class MoreScrapAssetBuilder
     {
         const float tolerance = .005f;
         if (Mathf.Abs(bounds.size.y - MugHeight) > tolerance ||
-            Mathf.Abs(Mathf.Max(bounds.size.x, bounds.size.z) - MugWidth) > tolerance)
-            throw new Exception($"QuotaMug must be {MugHeight} m high and {MugWidth} m wide in Unity; got {bounds.size:F4}. Check the units of the FBX.");
+            Mathf.Abs(bounds.size.x - MugWidth) > tolerance || Mathf.Abs(bounds.size.z - MugDiameter) > tolerance)
+            throw new Exception($"QuotaMug must measure ({MugWidth}, {MugHeight}, {MugDiameter}) m in Unity; got {bounds.size:F4}. Check the units of the FBX.");
         var parts = prefab.GetComponentsInChildren<Transform>(true);
         var missing = MugAnchors.Where(name => parts.Count(part => part.name == name) != 1).ToArray();
         if (missing.Length > 0) throw new Exception("QuotaMug: expected exactly one of each anchor: " + string.Join(", ", missing) + ".");
         Vector3 Anchor(string name) => parts.Single(part => part.name == name).position;
         // The drinking pose targets this point on the rim (MugMotion.Lip). CoffeeDisc
         // also needs its horizontal direction from the centre of the coffee surface.
-        if (Vector3.Distance(Anchor("CoffeeFull"), new Vector3(0, .080f, 0)) > tolerance)
-            throw new Exception("QuotaMug: CoffeeFull must be centred 80 mm above the mug origin.");
-        if (Vector3.Distance(Anchor("MouthPoint"), new Vector3(0, .108f, .090f)) > tolerance)
+        if (Vector3.Distance(Anchor("CoffeeFull"), new Vector3(0, .065f, 0)) > tolerance)
+            throw new Exception("QuotaMug: CoffeeFull must be centred 65 mm above the mug origin.");
+        if (Vector3.Distance(Anchor("SteamOrigin"), Anchor("CoffeeFull") + Vector3.up * .005f) > .001f)
+            throw new Exception("QuotaMug: SteamOrigin must be 5 mm above CoffeeFull.");
+        if (Vector3.Distance(Anchor("MouthPoint"), new Vector3(0, .093f, .090f)) > tolerance)
             throw new Exception("QuotaMug: MouthPoint must match the drinking position on the rim in MugMotion.");
         var depth = Anchor("CoffeeFull") - Anchor("CoffeeEmpty");
-        if (Mathf.Abs(depth.y - .160f) > tolerance || new Vector2(depth.x, depth.z).magnitude > tolerance)
-            throw new Exception($"QuotaMug: CoffeeFull must be .160 m straight above CoffeeEmpty; got {depth:F4}.");
+        if (Mathf.Abs(depth.y - .130f) > tolerance || new Vector2(depth.x, depth.z).magnitude > tolerance)
+            throw new Exception($"QuotaMug: CoffeeFull must be .130 m straight above CoffeeEmpty; got {depth:F4}.");
         if (Vector3.Distance(parts.Single(part => part.name == "QuotaMugCoffee").position, Anchor("CoffeeFull")) > tolerance)
             throw new Exception("QuotaMug: the coffee must be modelled at CoffeeFull, with its origin in the centre.");
         bounds.Expand(.02f);

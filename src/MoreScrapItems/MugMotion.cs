@@ -26,8 +26,9 @@ public static class MugMotion
     private static readonly Vector3 AnimatedHandPosition = new(.360f, -.300f, .527f);
 
     // Mug measurements, in item space.
-    private static readonly Vector3 Lip = new(0, .108f, .09f);      // MouthPoint in the model
-    private const float InnerRadius = MugCoffee.Radius, InsideBottom = -.092f, FullLevel = .08f, LevelStep = .032f;
+    private static readonly Vector3 Lip = new(0, .093f, .09f);      // MouthPoint in the model
+    private const float InnerRadius = MugCoffee.Radius, FullLevel = .065f;
+    private const float LevelStep = 2 * FullLevel / MugCoffee.FullSips;
 
     private static readonly Quaternion HoldingHand = AnimatedHand * Quaternion.Euler(MugGrip.Hand.HandRotation);
     private static readonly Quaternion DesignedItem = Quaternion.Euler(MugGrip.ItemRotation);
@@ -141,8 +142,8 @@ public static class MugMotion
     // World tilt that brings the coffee to the rim. A low level spreads over the bottom first.
     public static float PourTilt(int sipsLeft)
     {
-        float level = FullLevel - LevelStep * (5 - sipsLeft);
-        return Mathf.Atan(Mathf.Min((Lip.y - level) / InnerRadius, (Lip.y - InsideBottom) / (2 * InnerRadius))) * Mathf.Rad2Deg;
+        float level = FullLevel - LevelStep * (MugCoffee.FullSips - sipsLeft);
+        return Mathf.Atan(Mathf.Min((Lip.y - level) / InnerRadius, (Lip.y - MugCoffee.InsideBottom) / (2 * InnerRadius))) * Mathf.Rad2Deg;
     }
 
     // Smooth curve through keys. It rests at both ends and never overshoots a key.

@@ -46,19 +46,29 @@ SUPER = 2            # atlas paint is computed at twice the size
 PAD = 7              # painted bleed around every island, in atlas pixels
 SEGMENTS = 28        # around the body; the coffee has the same corners, so no gap opens at the wall
 INNER = .084         # vertical inside wall, radius of the coffee
-COFFEE_FULL, COFFEE_EMPTY = .080, -.080
+COFFEE_FULL, COFFEE_EMPTY = .065, -.065
 COFFEE_EDGE = INNER + .0004      # reaches into the wall
-EMPTIES = {'CoffeeFull': (0, 0, COFFEE_FULL), 'CoffeeEmpty': (0, 0, COFFEE_EMPTY), 'SteamOrigin': (0, 0, .085),
-           'MouthPoint': (0, -.090, .108)}
-PRINT_WIDTH, PRINT_HEIGHT, PRINT_Z = .160, .172, -.004     # the print fits into this box, undistorted
+EMPTIES = {'CoffeeFull': (0, 0, COFFEE_FULL), 'CoffeeEmpty': (0, 0, COFFEE_EMPTY), 'SteamOrigin': (0, 0, COFFEE_FULL + .005),
+           'MouthPoint': (0, -.090, .093)}
+PRINT_WIDTH, PRINT_HEIGHT, PRINT_Z = .160, .146, -.004     # the print fits into this box, undistorted
 BODY = .089          # straight outside wall
-BEAD, WIRE = (.090, .105), .005      # wire rolled into the rim: centre (radius, height) and its own radius
+BEAD, WIRE = (.090, .090), .005      # wire rolled into the rim: centre (radius, height) and its own radius
+BASE, BEND = -.095, .012             # flat underside and outer bend radius
+GAUGE = BODY - INNER
+
+
+def bottom_arc(radius, angles):
+    """Concentric bends keep the bottom as thick as the straight wall."""
+    for angle in angles:
+        a = math.radians(angle)
+        yield BODY - BEND + radius * math.cos(a), BASE + BEND + radius * math.sin(a)
+
 
 # Outline of the body as (radius, height), from the middle of the underside over the rim to the inside bottom.
-PROFILE = [(0, -.1060), (.0790, -.1065), (.0825, -.1100), (.0858, -.1100), (.0881, -.1091), (BODY, -.1068), (BODY, .1000),
+PROFILE = [(0, BASE), *bottom_arc(BEND, (-90, -67.5, -45, -22.5, 0)), (BODY, .0850),
            *((BEAD[0] + WIRE * math.cos(math.radians(a)), BEAD[1] + WIRE * math.sin(math.radians(a))) for a in (-50, 0, 45, 90, 135, 180)),
-           (INNER, .1008), (INNER, -.0700), (.0815, -.0820), (.0740, -.0893), (.0640, -.0918), (0, -.0920)]
-FOOT, SHOULDER, LIP, FLOOR = 3, 6, 13, 14     # last ring of the underside, the outside, the rim and the inside wall
+           (INNER, .0858), *bottom_arc(BEND - GAUGE, (0, -30, -60, -90)), (0, BASE + GAUGE)]
+FOOT, SHOULDER, LIP, FLOOR = 1, 6, 13, 14     # last ring of the underside, the outside, the rim and the inside wall
 
 
 def step(lo, hi, v):
@@ -104,10 +114,12 @@ def handle_stations():
 
     One strip of sheet metal, given by its inner face: tab up the wall, flat thumb rest, ear, tab down the wall.
     """
-    top, bottom, wall, bend = .0735, -.0505, BODY - .001, .0100     # the tabs sink 1 mm into the wall
+    top, bottom, wall = .0735, -.0505, BODY - .001     # the tabs sink 1 mm into the wall
     upper, lower, lean = .026, .030, 6                             # corner radii, lean of the ear in degrees
     strip, half = .007, .016
-    out = [(wall, top + .0230, 1, 0, .0026, .0105, 1), (wall, top + .0200, 1, 0, .0040, .0155, 1), (wall, top + bend, 1, 0, .0055, half, 1)]
+    # A shorter upper tab clears the rolled rim without moving the thumb rest.
+    bend = .0080
+    out = [(wall, top + .0115, 1, 0, .0026, .0105, 1), (wall, top + .0100, 1, 0, .0040, .0155, 1), (wall, top + bend, 1, 0, .0055, half, 1)]
     k = bend * math.sqrt(.5)
     out += [(wall + bend - k, top + bend - k, math.sqrt(.5), math.sqrt(.5), .0065, half, .5), (wall + bend, top, 0, 1, strip, half, 0)]
     ear = []
@@ -121,6 +133,8 @@ def handle_stations():
     side = [(x + lower * math.cos(math.radians(a)), z + lower * math.sin(math.radians(a)), a) for a in (-lean, -23, -40, -57, -74, -90)]
     ear += [((ear[-1][0] + side[0][0]) / 2, (ear[-1][1] + side[0][1]) / 2, -lean)] + side
     out += [(x, z, round(math.cos(math.radians(a)), 9), math.sin(math.radians(a)), strip, half, 0) for x, z, a in ear]
+    bend = .0100
+    k = bend * math.sqrt(.5)
     out += [(wall + bend, bottom, 0, -1, strip, half, 0), (wall + bend - k, bottom - bend + k, math.sqrt(.5), -math.sqrt(.5), .0065, half, .5),
             (wall, bottom - bend, 1, 0, .0055, half, 1), (wall, bottom - .0200, 1, 0, .0040, .0155, 1), (wall, bottom - .0230, 1, 0, .0026, .0105, 1)]
     return out
@@ -264,7 +278,9 @@ LOOKS = {
     7: (rgb(142, 192, 220), rgb(236, 233, 222), rgb(236, 233, 222), 0),     # lazy
 }
 AROUND = 2 * math.pi * BODY
-TABS = ((.0850, .0115), (-.0620, .0115))     # middle and half height of both joints of the handle
+# Centre and half height of each tab, from its end to the flat strip.
+TABS = [((a[1] + b[1]) / 2, abs(a[1] - b[1]) / 2)
+        for a, b in ((STATIONS[0], STATIONS[4]), (STATIONS[-1], STATIONS[-5]))]
 
 
 def coat(grain, colour, u, v):
@@ -332,7 +348,7 @@ CONTACT = .34        # shade at the joints of body and handle
 
 
 def body_light(z):
-    return (.88 + .14 * step(-.105, .06, z))[..., None]
+    return (.88 + .14 * step(-.090, .06, z))[..., None]
 
 
 def paint_outside(island, canvas, look, seed, grain, speckles):
@@ -348,13 +364,13 @@ def paint_outside(island, canvas, look, seed, grain, speckles):
     c = c * body_light(z)
     # Grime climbs from the bottom and hangs below the bead.
     cloud = noise(turn * 24, s * 45, 11, wrap=24)
-    c = mix(c, c * rgb(196, 160, 112), .46 * step(-.074, -.108, z + .035 * (cloud - .5)) + .16 * step(.62, .85, cloud))
+    c = mix(c, c * rgb(196, 160, 112), .46 * step(-.059, -.093, z + .035 * (cloud - .5)) + .16 * step(.62, .85, cloud))
     c = dent(c, around, z, .238, -.056, .020, .013, .26)
     c = dent(c, around, z, -.188, -.020, .026, .016, .26)
     up, down = RUN[SHOULDER] - s, s - RUN[FOOT]
     c = c * (1 - .46 * np.exp(-np.clip(up, 0, 1) / .0032))[..., None]
-    c = gleam(c, .30 * np.exp(-((down - .0052) / .0011) ** 2))      # light on the tight bottom edge
-    c = c * (1 - .34 * np.exp(-np.clip(down, 0, 1) / .0020))[..., None]
+    c = gleam(c, .14 * np.exp(-((down - BEND) / .0035) ** 2))
+    c = c * (1 - .22 * np.exp(-np.clip(down, 0, 1) / .006))[..., None]
     # Contact shadow and rust around both tabs of the handle; the rust runs down the wall.
     arc = (around + AROUND / 2) % AROUND - AROUND / 2
     for centre, half in TABS:
@@ -366,11 +382,11 @@ def paint_outside(island, canvas, look, seed, grain, speckles):
         run = step(.50, .78, noise(turn * 140, s * 3, 17, 2, wrap=140)) * (np.abs(arc) < .0155)
         c = mix(c, RUST, .34 * run * step(-.001, .001, below) * np.exp(-np.clip(below, 0, 1) / .012))
     rng = np.random.RandomState(100 + seed)
-    # The mug stands and knocks on its bottom edge: broken there almost all around.
-    height = s - RUN[SHOULDER] + PROFILE[SHOULDER][1]       # goes on evenly around the bottom edge
-    field = np.minimum(spots_field(around, height, scatter(rng, 18, AROUND, -.1115, -.1055, .0046), AROUND),
-                       spots_field(around, height, [(.238, -.064, .0016, 1.4), (.040, .0955, .0018, 1.5), (.205, .0930, .0012, 1.2), (-.178, -.012, .0017, 1.6),
-                                               (-.098, .058, .0012, 1.2), (-.166, .0955, .0026, 1.7), (-.060, -.078, .0014, 1.3)], AROUND))
+    # Distribute chips by distance along the curved surface.
+    height = s - RUN[SHOULDER] + PROFILE[SHOULDER][1]
+    field = np.minimum(spots_field(around, height, scatter(rng, 18, AROUND, -.0965, -.0905, .0046), AROUND),
+                       spots_field(around, height, [(.238, -.064, .0016, 1.4), (.040, .0805, .0018, 1.5), (.205, .0780, .0012, 1.2), (-.178, -.012, .0017, 1.6),
+                                               (-.098, .058, .0012, 1.2), (-.166, .0805, .0026, 1.7), (-.060, -.078, .0014, 1.3)], AROUND))
     canvas[place] = chips(c, field, around, height, 13 + 20 * seed)
 
 
@@ -399,9 +415,9 @@ def paint_inside(island, canvas, grain):
     turn, s, place = island.pixels()
     z = PROFILE[LIP][1] - (s - RUN[LIP])
     c = coat(grain, INSIDE_ENAMEL, turn * 2, s * 2 / AROUND)
-    c = c * (.80 + .19 * step(-.080, .095, z))[..., None]
+    c = c * (.80 + .19 * step(COFFEE_EMPTY, .080, z))[..., None]
     wave = .0022 * (noise(turn * 9, z * 0, 31, 3, wrap=9) - .5)
-    film = .10 * step(.084, .076, z + wave)
+    film = .10 * step(COFFEE_FULL + .004, COFFEE_FULL - .004, z + wave)
     # Tide lines at the levels the coffee rests at, dried unevenly.
     for i, strength in enumerate((.9, .30, .65, .20, .50)):
         level = COFFEE_FULL - i * (COFFEE_FULL - COFFEE_EMPTY) / 5
@@ -409,7 +425,7 @@ def paint_inside(island, canvas, grain):
         d = z + wave * 1.5 - level
         film = film + broken * (.30 * np.exp(-(d / .0009) ** 2) + .16 * np.exp(-np.abs(d + .003) / .0045) * (d < 0))
     c = stain(c, film)
-    c = c * (1 - .28 * np.exp(-np.clip(.100 - z, 0, 1) / .005))[..., None]
+    c = c * (1 - .28 * np.exp(-np.clip(PROFILE[SHOULDER][1] - z, 0, 1) / .005))[..., None]
     canvas[place] = c
 
 
@@ -428,13 +444,10 @@ def paint_bottom(island, canvas, grain, marks):
 
 def paint_underside(island, canvas, look, seed, grain):
     x, y, place = island.pixels()
-    r = np.hypot(x, y)
     c = coat(grain, look[0], x * 4, y * 4) * .82
     c = mix(c, c * rgb(170, 128, 82), .8 * noise(x * 50, y * 50, 51))
-    c = c * (1 - .45 * np.exp(-np.abs(r - RUN[1]) / .0022))[..., None]
-    # Bare steel where the edge has been set down many times.
-    worn = np.abs(r - (RUN[2] + RUN[3]) / 2) - .0036 * step(.30, .62, noise(x * 70, y * 70, 53 + seed, 3))
-    worn = np.minimum(worn, spots_field(x, y, [(.021, .034, .0030, 1.4), (-.038, -.020, .0022, 1.2), (.047, -.038, .0018, 1)]))
+    # Scuffs across the flat base, with no raised ring.
+    worn = spots_field(x, y, [(.021, .034, .0030, 1.4), (-.038, -.020, .0022, 1.2), (.047, -.038, .0018, 1)])
     canvas[place] = chips(c, worn, x, y, 57 + 20 * seed)
 
 
@@ -442,12 +455,17 @@ def paint_handle(island, canvas, look, seed, grain):
     body, _, accent, speckled = look
     run, girth, place = island.pixels()
     total, a, b = HANDLE_RUN[-1], HANDLE_RUN, GIRTH
+    upper = run < total / 2
     ends = np.clip(np.minimum(run, total - run), 0, 1)
+
+    def from_tab(i):
+        return np.where(upper, a[i], total - a[-1 - i])
+
     middle, half = (b[3] + b[4]) / 2, (b[4] - b[3]) / 2
     across = np.abs(girth - middle)
     # The outer face has the second colour, painted by hand up to the rounded edge.
     wave = .0007 * (noise(run * 110, girth * 0, 61, 3) - .5)
-    outer = step(half + .0008, half + .0002, across + wave) * step(a[4] - .0005, a[4] + .0003, ends + 4 * wave)
+    outer = step(half + .0008, half + .0002, across + wave) * step(-.0005, .0003, ends - from_tab(4) + 4 * wave)
     grained = sample(grain, run * 4, girth * 4)[..., :3]
     c = mix(grained * body, grained * accent, outer)
     inner = step(b[1], b[0], girth) + step(b[6], b[7], girth)
@@ -458,14 +476,14 @@ def paint_handle(island, canvas, look, seed, grain):
     thumb = np.hypot((run - (a[4] + a[5]) / 2) / .020, (girth - middle) / .013)
     c = gleam(c, .10 * step(1.25, .4, thumb))                      # polished by thumbs
     # The fold at the wall lies in shade and collects rust, so do the edges of the tabs.
-    fold = np.abs(ends - a[3])
+    fold = np.abs(ends - from_tab(3))
     c = c * (1 - .34 * np.exp(-(fold / .0042) ** 2) - .22 * np.exp(-ends / .0016))[..., None]
     patchy = step(.40, .70, noise(run * 260, girth * 260, 65, 3))
-    joint = np.exp(-ends / .0012) + (ends < a[3]) * np.exp(-np.abs(half + .0014 - across) / .0009) + .5 * np.exp(-(fold / .0022) ** 2)
+    joint = np.exp(-ends / .0012) + (ends < from_tab(3)) * np.exp(-np.abs(half + .0014 - across) / .0009) + .5 * np.exp(-(fold / .0022) ** 2)
     c = mix(c, RUST, .62 * patchy * np.clip(joint, 0, 1))
     # Two spot welds on each tab, enamelled over.
+    q = (ends - (from_tab(1) + from_tab(2)) / 2) * np.where(upper, 1, -1)
     for side in (-1, 1):
-        q = (ends - (a[1] + a[2]) / 2) * np.where(run < total / 2, 1, -1)
         d = np.hypot(q, girth - middle - side * .0070)
         c = gleam(c, -.30 * np.exp(-((d - .0022) / .0007) ** 2) - .14 * step(.0022, .0010, d) + .30 * np.exp(-((d - .0032) / .0006) ** 2) * (q > 0))
     rng = np.random.RandomState(300 + seed)
@@ -643,9 +661,13 @@ def build_mug():
         # The seam runs along the inner face, on the side away from the print.
         b.band(a[7:] + a[:7], c[7:] + c[:7], lambda column, corner, end: ISLANDS['handle'].uv(HANDLE_RUN[j + end], GIRTH[corner]))
     b.patch = 4
+    # Project each flat end onto the enamel at its own tab. Unwrapping around
+    # the strip here would collapse some cap triangles to lines in UV space.
+    middle = (GIRTH[3] + GIRTH[4]) / 2
     for ring, run, inward in ((bars[0], 0, 1), (bars[-1], HANDLE_RUN[-1], -1)):
-        order = range(7, -1, -1) if inward > 0 else range(8)
-        b.face([ring[i] for i in order], [ISLANDS['handle'].uv(run + inward * .001 * (i in (2, 3)), GIRTH[i + 1]) for i in order])
+        cap = ring[::-1] if inward > 0 else ring
+        outer = max(v.co.x for v in cap)
+        b.face(cap, [ISLANDS['handle'].uv(run + inward * (outer - v.co.x), middle - v.co.y) for v in cap])
     return b.mesh('QuotaMug')
 
 
@@ -770,9 +792,9 @@ def render_icons():
     camera.location = direction * 1.5 + Vector((.032, 0, .024))
     camera.rotation_euler = (-direction).to_track_quat('-Z', 'Y').to_euler()
     camera.data.type = 'ORTHO'
-    camera.data.ortho_scale = .330
+    camera.data.ortho_scale = .306
     scene.camera = camera
-    add_steam(scene, camera, [(2, -.028, .142, .110, .120, .95), (3, .030, .134, .095, .105, .80)])
+    add_steam(scene, camera, [(2, -.028, .127, .110, .120, .95), (3, .030, .119, .095, .105, .80)])
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = 64
     scene.view_settings.view_transform = 'Standard'

@@ -46,7 +46,7 @@ MODEL_PARTS = {'Ringhoffer240': ('Ringhoffer240', 'Ringhoffer240Decoration'),
                'Ringhoffer2172': ('Ringhoffer2172', 'Ringhoffer2172Trailer'),
                'QuotaMug': ('QuotaMug', 'QuotaMugCoffee')}
 # Parts with an origin of their own; the plugin lowers and tilts the coffee around the middle of its surface.
-PART_LOCATION = {'QuotaMugCoffee': (0, 0, .080)}
+PART_LOCATION = {'QuotaMugCoffee': (0, 0, .065)}
 # Empties the asset builder and the plugin use as lights, joints and marks. Trams also need an emissive atlas.
 MAZACKA_ANCHORS = ('LightHeadlight', 'LightHeadlightTarget', 'LightSaloon', 'LightCargo')
 MODEL_ANCHORS = {

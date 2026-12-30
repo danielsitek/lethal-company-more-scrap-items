@@ -2,6 +2,37 @@
 
 Each entry describes the build tested on that date. Use the [test guide](spawn-testing.md) for current checks and the [release checklist](release.md) to refresh `release-inputs/` before publishing.
 
+## Flat-bottom Quota mug — 2026-12-30
+
+- The [vertical section](images/quota-mug-section.png) cuts the Blender mesh through the handle and axis. The flat base spans 154 mm. The inside bottom lies 5 mm above the underside. The previous renders below predate this change.
+- Blender 5.2.1 confirmed that the reimported FBX matched the source vertices to within 0.001 mm. The body and handle were closed, with consistent winding. Intersections were confined to the handle tabs. All 1,416 triangles had nonzero UV area.
+- A .NET 8 harness sampled 241,801,560 coffee edge positions across fills, slopes and pours. The minimum radial clearance against the outer bend profile was 2.08 mm. This check used circular sections and did not account for individual wall facets. The empty surface settled horizontally at −91 mm, 4 mm above the underside.
+- Unity 2022.3.9f1 rebuilt the bundle with seven BC7 prints. The mug still measured 255 × 190 × 190 mm. The Release plugin compiled without warnings and the ZIP passed validation.
+- A local v81 host passed the hold, five sips, empty attempt and drop. All six gestures and seven states were valid. Coffee and steam disappeared after the fifth sip. `MUG_FLOOR` reported a gap of 0.0000 m. The two-player and old-save checks below were not repeated after the base changed.
+- The [ship screenshot](images/ship-scrap.jpg) shared by the GitHub and Thunderstore READMEs was retaken in v81 with the flat-bottom mug, print 2, the landscape frame and a Christmas Ringhoffer 240. A temporary plugin arranged the items and camera on the ship.
+
+## 19 cm Quota mug — 2026-12-30
+
+- Blender 5.3.1 validated all 11 models. The reimported mug FBX matched the source vertices, UVs and all four anchors. It measured 255 × 190 × 190 mm with 1,416 triangles. The shorter upper tab preserved the grip. All seven [prints](images/quota-mug.jpg) and both icons were inspected in Blender renders.
+- Four triangles on the handle ends had zero UV area. After planar mapping, the smallest UV triangle covered 2.92 square pixels. Both the body and handle were closed, with consistent normals and no self-intersections. They intersected only at the two attachment tabs.
+- A geometric simulation sampled the edge of the coffee disc against the reimported 28-sided FBX wall at different fills, slopes and tilt directions. None of the 28,777,728 samples left a gap or crossed the outer wall. The highest point reached 93.24 mm or less above the origin, below the 95 mm rim.
+- A local .NET 8 harness ran `MugCoffee` and `MugMotion` with stand-ins for Unity maths. Across 442,200 samples, the surface stayed above the inside bottom until the deliberate sink at the end of the last sip. The hidden level ended at −79 mm, 2 mm below the inside bottom and 12 mm above the underside.
+- In the same harness the rim reached both mouth targets. The nearest mug vertex had to stay over 100 mm ahead of the simulated camera. Minimum distances for sips 1–5 and the empty attempt were 104.97, 105.04, 105.02, 104.99, 104.96 and 106.90 mm. The simulation did not include the hand or mask.
+- Additional Blender renders show [four sips, two sips and the last sip at 45.34°](images/quota-mug-sips.jpg) and [prints 4–7 in dim light](images/quota-mug-dim.jpg). The smallest lettering was hard to read at the smaller scale. Check print 5 at teammate distance under game lighting.
+
+### Windows build and v81 LAN tests
+
+- `Build-Mod.ps1` rebuilt the AssetBundle in Unity 2022.3.9f1. The optional Project Patcher version lookup failed. The bundle, five audio clips and ZIP passed validation. The Release plugin compiled without warnings. Unity regenerated the prefab without a diff.
+- The bundle report confirmed 1,416 triangles and seven 1024 × 1024 BC7 prints. In game, the collider measured 255 × 190 × 190 mm, centred at (−32.5, 0, 0) mm. In mug space, `CoffeeFull`, `CoffeeEmpty` and `SteamOrigin` were at Y = 65, −65 and 70 mm. `MouthPoint` was at (0, 93, 90) mm.
+- A temporary test plugin drove the game in copies of `MoreScrapItems-Dev` with separate saves. The released 0.2.2 DLL and bundle saved a 22 cm mug after one sip and a drop. Loading a copy with the new build and test spawning off restored four sips worth 70. The bottom of the 19 cm mug touched `ShipInside` with 0.00000 m clearance.
+- Before the thumb adjustment, switching slots after the first sip stopped the sequence. Re-equipping and joining from a second local instance both showed four sips worth 70 with the grip active. The hold ran at 2.5× speed for part of this test. The host drank crouched, looking 78° up and 65° down. Both instances showed 3 → 2 → 1 sips and 60 → 51 → 41 credits. The second player picked up the mug and finished it. Both saw 32.
+- A drop with a displaced spectator camera measured 15.7 mm below the deck on the client. With the camera reset, a repeat client drop measured 0.00000 m clearance on both instances. The displaced view was only used for testing.
+- With ship lights at 20% and the observer camera about 0.9 m from the mug, prints 4–7 were distinguishable. Small lettering on [print 5](images/quota-mug-print5.jpg) was difficult to read. The observer selected each material locally for this check.
+- The original thumb intersected the lower rim. After rotating both thumb joints in `MugGrip.Hand`, samples of the posed glove mesh cleared the rolled rim by about 3 mm in [both views](spawn-testing.md#coffee-mug) at rest and during the first sip. The nearest samples above the flat handle were within 0.2 mm of it. These estimates use a circular rim cross-section and the highest-detail player mesh.
+- The rebuilt plugin and ZIP passed the full 45-second hold, five sips, empty attempt and drop. All six `MUG_GESTURE` and seven `MUG_STATE` entries reported `valid=True`. Both instances showed 80 → 70 → 60 → 51 → 41 → 32 → 32. Coffee and steam disappeared after the last sip. Controls and camera reset after every gesture. No `MUG_TOTAL` errors or near-plane warnings appeared. `MUG_FLOOR` measured 0.0000 m.
+- The final run repeated the standing sequence with a second local client. The old-save, interrupted, crouched, angled and handoff tests preceded the thumb-only change. No remote network, death or teleport test was run for this revision.
+- Closing local instances together left `LCGeneralSaveData` incomplete. The test used the pre-run backup to restore settings and closed subsequent instances one at a time. Final hashes matched the backup for both settings files and all three existing saves. Development spawning and holding tests were disabled.
+
 ## More Scrap Items 0.2.0 release preparation — 2026-12-25
 
 - Two Unity 2022.3.9f1 builds produced identical AssetBundles. All five audio clips passed the bundle checks. The first ZIP check caught a README edit during packaging. The full rerun passed.

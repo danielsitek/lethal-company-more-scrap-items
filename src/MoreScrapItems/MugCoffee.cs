@@ -9,9 +9,9 @@ public static class MugCoffee
     public const int FullSips = 5;
     public const float Radius = .084f;          // of the inside wall and of the coffee disc
     public const float Edge = .001f;            // the disc is modelled with its edge raised this much
-    private const float Top = .1045f;           // highest edge at Radius; Widening takes the coffee on, close to the lip
-    private const float Floor = -.088f;         // lowest edge of a tilted surface
-    private const float Sink = .014f;           // takes the last drop below the inside bottom
+    private const float Top = .0895f;           // highest edge at Radius; Widening takes the coffee on, close to the lip
+    public const float InsideBottom = -.090f;  // 5 mm above the flat underside
+    private const float Floor = -.081f;         // keep the tilted edge above the bend at -83 mm
     private const float LastSip = 1f / FullSips;
 
     // Target percentages. Each sip rounds the new price to whole credits.
@@ -35,7 +35,10 @@ public static class MugCoffee
         float rest = Clamp(fill / LastSip, 0, 1);
         slope = Clamp(slope, 0, (still + (poured - still) * pour) * rest);
         float height = Clamp(level, Floor + Radius * slope, Top - Radius * slope);
-        return (height - Sink * Clamp(1 - rest / .3f, 0, 1), slope);
+        // Flatten as the last drop sinks. Lowering a tilted disc could expose its low edge under the base.
+        float remaining = Clamp(rest / .3f, 0, 1);
+        const float hidden = InsideBottom - Edge;
+        return (hidden + (height - hidden) * remaining, slope * remaining);
     }
 
     // Above the straight wall the inside opens into the rolled rim. How far the disc has to reach beyond
@@ -50,7 +53,7 @@ public static class MugCoffee
 
     private static float Opening(float height)
     {
-        const float wall = .1008f, bead = .105f, crest = .1085f;
+        const float wall = .0858f, bead = .090f, crest = .0935f;
         if (height <= wall) return 0;
         return height <= bead ? (height - wall) / (bead - wall) * .001f
             : .001f + (Math.Min(height, crest) - bead) / (crest - bead) * .0015f;

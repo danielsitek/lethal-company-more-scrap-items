@@ -125,8 +125,9 @@ To render only the 256 × 256 Thunderstore icon from the saved model and existin
 ```
 
 - `--textures-only` keeps the mesh and rewrites the atlases, the packed copy and the icons. `--skip-icon` leaves out the icons.
-- The model has two meshes with one 1024 × 1024 atlas: `QuotaMug` (1,332 triangles) and the coffee surface `QuotaMugCoffee` (84) with its origin in the centre. Prefab scale is 1, so the sizes in Blender are the sizes in the game: 0.255 × 0.190 × 0.220 m.
-- Empties in the FBX tell the plugin where things are: `CoffeeFull` and `CoffeeEmpty` are the limits of the coffee surface, `SteamOrigin` is where steam starts and `MouthPoint` is the rim point the player drinks from. The inside wall is vertical between the two coffee levels, so the surface fits at every height. If you change the shape, update the measurements in `MugCoffee.cs` and `MugMotion.cs` too.
+- The model has two meshes with one 1024 × 1024 atlas: `QuotaMug` (1,332 triangles) and the coffee surface `QuotaMugCoffee` (84) with its origin in the centre. Prefab scale is 1, so the sizes in Blender are the sizes in the game: 0.255 × 0.190 × 0.190 m (width including the handle × rim diameter × height).
+- The [vertical section](images/quota-mug-section.png) shows the flat 154 mm base and the rolled rim. The base and wall are both 5 mm thick. The outer and inner bends share a centre and have nominal radii of 12 and 7 mm.
+- `CoffeeFull` and `CoffeeEmpty` mark the nominal coffee levels on the straight wall. At the end of the last sip, the surface levels out and sinks just below the inside bottom. `SteamOrigin` marks the start of the steam and `MouthPoint` marks the drinking point on the rim. Keep the measurements in `MugCoffee.cs` and `MugMotion.cs` in sync with the mesh and FBX empties.
 - `MugSteam.png` holds four wisps in a 2 × 2 grid. The builder creates the transparent `MugSteam.mat`; `CoffeeSteam` draws it on four quads and sets the opacity.
 - `python scripts/Create-MugSounds.py` regenerates `MugSip1.wav`, `MugSip2.wav` and `MugEmpty.wav` (needs NumPy). Keep them imported as PCM, like the tram gong.
 
@@ -140,7 +141,7 @@ For each `QuotaMugVariant*BaseColor.png` file, the builder creates a `Materials/
 
 - `CoffeeMugProp` counts the sips. A click travels through the game's own item use, so every client changes the count and the price at once; only the visible level waits for the gesture. Late joiners get the count in the spawn message.
 - The mug was released without a saved value, so its item must not set `saveItemVariable`: older saves would then load wrong values. `ShipItemStore` keeps the sips under its own key. A mug from a save without the key is full and keeps its saved price.
-- `MugMotion.cs` holds the keys of both gestures and `MugGrip.cs` the hand pose ([preview](images/quota-mug-grip.jpg)).
+- `MugMotion.cs` holds the keys of both gestures and `MugGrip.cs` the hand pose. Compare the [in-game views](spawn-testing.md#coffee-mug) after changing the rim or handle.
 
 ## Textures
 
