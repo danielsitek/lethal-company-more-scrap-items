@@ -9,6 +9,7 @@ Each entry describes the build tested on that date. Use the [test guide](spawn-t
 - A .NET 8 harness sampled 241,801,560 coffee edge positions across fills, slopes and pours. The minimum radial clearance against the outer bend profile was 2.08 mm. This check used circular sections and did not account for individual wall facets. The empty surface settled horizontally at −91 mm, 4 mm above the underside.
 - Unity 2022.3.9f1 rebuilt the bundle with seven BC7 prints. The mug still measured 255 × 190 × 190 mm. The Release plugin compiled without warnings and the ZIP passed validation.
 - A local v81 host passed the hold, five sips, empty attempt and drop. All six gestures and seven states were valid. Coffee and steam disappeared after the fifth sip. `MUG_FLOOR` reported a gap of 0.0000 m. The two-player and old-save checks below were not repeated after the base changed.
+- The [ship screenshot](images/ship-scrap.jpg) shared by the GitHub and Thunderstore READMEs was retaken in v81 with the flat-bottom mug, print 2, the landscape frame and a Christmas Ringhoffer 240. A temporary plugin arranged the items and camera on the ship.
 
 ## 19 cm Quota mug — 2026-12-30
 
@@ -31,7 +32,6 @@ Each entry describes the build tested on that date. Use the [test guide](spawn-t
 - The rebuilt plugin and ZIP passed the full 45-second hold, five sips, empty attempt and drop. All six `MUG_GESTURE` and seven `MUG_STATE` entries reported `valid=True`. Both instances showed 80 → 70 → 60 → 51 → 41 → 32 → 32. Coffee and steam disappeared after the last sip. Controls and camera reset after every gesture. No `MUG_TOTAL` errors or near-plane warnings appeared. `MUG_FLOOR` measured 0.0000 m.
 - The final run repeated the standing sequence with a second local client. The old-save, interrupted, crouched, angled and handoff tests preceded the thumb-only change. No remote network, death or teleport test was run for this revision.
 - Closing local instances together left `LCGeneralSaveData` incomplete. The test used the pre-run backup to restore settings and closed subsequent instances one at a time. Final hashes matched the backup for both settings files and all three existing saves. Development spawning and holding tests were disabled.
-- The [README screenshot](images/ship-scrap.jpg) uses the rebuilt mug with print 2, the landscape frame and a Christmas Ringhoffer 240. A temporary plugin arranged the items and camera on the ship.
 
 ## More Scrap Items 0.2.0 release preparation — 2026-12-25
 
