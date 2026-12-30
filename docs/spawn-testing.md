@@ -2,6 +2,8 @@
 
 ## Spawn items on the ship
 
+When running multiple local clients, back up `%USERPROFILE%\AppData\LocalLow\ZeekerssRBLX\Lethal Company\LCGeneralSaveData` with the game closed. Separate profiles and save slots share this settings file. Quit one instance at a time and wait for it to exit before closing the next.
+
 1. Open the **MoreScrapItems-Dev** profile in r2modman. Edit `BepInEx/config/danielsitek.more-scrap-items.cfg`.
 2. Under `[Development]`, set `SpawnInShipForTesting = true` and `RunHoldingTest = false`.
 3. Select **Start modded → LAN → Host → Local-only**. Use an empty save slot. After a few seconds, expect 10 objects near the host. Each of the seven items spawns once, with a second copy of each tram for its Christmas look.
@@ -68,7 +70,12 @@ Test `MoonFrame`, `SiriusUpright`, and `LordSirius` in turn. Compare the [Blende
 
 ### Coffee mug
 
-Set `HoldingTestItem` to `QuotaMug`. After the 45-second hold, the test takes five sips, tries once more with the empty mug, then drops it. The [grip preview](images/quota-mug-grip.jpg) shows the former 22 cm mug. On the [19 cm model](images/quota-mug.jpg), check that the thumb clears the rolled rim and the shortened upper tab before adjusting `QuotaMugGripPosition` or `QuotaMugGripRotation`. The plugin ignores `QuotaMugPosition` and `QuotaMugRotation`.
+Set `HoldingTestItem` to `QuotaMug`. After the 45-second hold, the test takes five sips, tries once more with the empty mug, then drops it. Compare the 19 cm mug with the in-game views below. The thumb should rest on the handle and clear the upper tab and rolled rim. Check the thumb rotations in `MugGrip.Hand` before changing `QuotaMugGripPosition` or `QuotaMugGripRotation`. The plugin ignores `QuotaMugPosition` and `QuotaMugRotation`.
+
+| First person | Teammate |
+| --- | --- |
+| [Holding](images/quota-mug-hold.jpg) | [Holding](images/quota-mug-hold-remote.jpg) |
+| [Mid-sip](images/quota-mug-sip.jpg) | [Mid-sip](images/quota-mug-sip-remote.jpg) |
 
 **First run.** Stand still and start with a full mug. Automatic drinking requires all five sips.
 

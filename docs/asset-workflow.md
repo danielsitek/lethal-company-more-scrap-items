@@ -140,7 +140,7 @@ For each `QuotaMugVariant*BaseColor.png` file, the builder creates a `Materials/
 
 - `CoffeeMugProp` counts the sips. A click travels through the game's own item use, so every client changes the count and the price at once; only the visible level waits for the gesture. Late joiners get the count in the spawn message.
 - The mug was released without a saved value, so its item must not set `saveItemVariable`: older saves would then load wrong values. `ShipItemStore` keeps the sips under its own key. A mug from a save without the key is full and keeps its saved price.
-- `MugMotion.cs` holds the keys of both gestures and `MugGrip.cs` the hand pose. The [grip preview](images/quota-mug-grip.jpg) shows the earlier 22 cm model.
+- `MugMotion.cs` holds the keys of both gestures and `MugGrip.cs` the hand pose. Compare the [in-game views](spawn-testing.md#coffee-mug) after changing the rim or handle.
 
 ## Textures
 

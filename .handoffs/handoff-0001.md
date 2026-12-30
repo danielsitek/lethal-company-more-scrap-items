@@ -3,14 +3,14 @@ handoff: "0001"
 title: Verify the shorter Quota mug on Windows
 created: 2026-12-30
 mode: relevant
-status: open
+status: completed
 ---
 
 <handoff-summary>
-Finish the 19 cm Quota mug on Windows. The model, FBX, atlases and plugin sources are on `dsi/quota-mug-19cm`. The Mac has no Unity editor or game. Rebuild the AssetBundle and plugin together, then verify the grip, drinking and floor contact in Lethal Company.
+Completed on Windows on 2026-12-30. The rebuilt mug passed the v81 LAN test after a thumb adjustment. See the [results and limits](../docs/validation.md#windows-build-and-v81-lan-tests) and [in-game views](../docs/spawn-testing.md#coffee-mug).
 </handoff-summary>
 
-## Context
+## Original context
 
 Start with [README.md](../README.md), [AGENTS.md](../AGENTS.md) and [validation results](../docs/validation.md). The [model preview](../docs/images/quota-mug.jpg) shows the seven current looks. The hand preview and ship screenshot predate the change. The previous release binaries in `release-inputs/` still contain the taller mug.
 
