@@ -654,9 +654,13 @@ def build_mug():
         # The seam runs along the inner face, on the side away from the print.
         b.band(a[7:] + a[:7], c[7:] + c[:7], lambda column, corner, end: ISLANDS['handle'].uv(HANDLE_RUN[j + end], GIRTH[corner]))
     b.patch = 4
+    # Project each flat end onto the enamel at its own tab. Unwrapping around
+    # the strip here would collapse some cap triangles to lines in UV space.
+    middle = (GIRTH[3] + GIRTH[4]) / 2
     for ring, run, inward in ((bars[0], 0, 1), (bars[-1], HANDLE_RUN[-1], -1)):
-        order = range(7, -1, -1) if inward > 0 else range(8)
-        b.face([ring[i] for i in order], [ISLANDS['handle'].uv(run + inward * .001 * (i in (2, 3)), GIRTH[i + 1]) for i in order])
+        cap = ring[::-1] if inward > 0 else ring
+        outer = max(v.co.x for v in cap)
+        b.face(cap, [ISLANDS['handle'].uv(run + inward * (outer - v.co.x), middle - v.co.y) for v in cap])
     return b.mesh('QuotaMug')
 
 
